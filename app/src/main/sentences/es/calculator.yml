@@ -1,3 +1,4 @@
 calculate:
-  - calcule|cacula<r|dora?>|determin<a|e>|hall<a|e>|encuentr<a|e>|operar|oper<a|e> (el? valor de)|(cuanto vale|es|fa)? .calculation.
-  - cuanto vale|es|fa .calculation.
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (calcul<a|e|ar|á><me|nos?>|calculadora|resuelv<e|a><me|nos?>|resolv<er|é><me|nos?>|evalú<a|e|ar>) ((el|la)? (valor|resultado|cuenta|cálculo|operación) de)? .calculation. (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (determin<a|e|ar>|hall<a|e|ar>|encuentr<a|e><me?>|encontrar<me?>|sac<a|ar><me?>|saque<me?>|haz<me?>|haga<me?>|hac<er|é><me?>) (((el|la)? (valor|resultado|cuenta|cálculo|operación) de)|(cuánto<s?> (es|son|da|dan|vale|valen|hace|hacen|sale|salen|resulta|sería|serían))) .calculation. (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>)? cuánto<s?> (es|son|da|dan|vale|valen|hace|hacen|sale|salen|resulta|sería|serían) .calculation. (por favor)?
