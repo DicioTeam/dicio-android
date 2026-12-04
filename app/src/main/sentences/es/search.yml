@@ -1,3 +1,4 @@
 query:
-  - busca<r?>|investiga<r?>|revisa<r?>|busca<r?>|encuentra (que|como es?)|(informacion de|sobre)? .what. online|(en|por (el|la)? internet|(motor|buscador? web))?
-  - señala<r|me|rme?>|mira<r?> (que|como es?)? .what. (ahora|ya mismo?)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés|quiero|quisiera|(me gustaría))? (busc<a|ar><me|nos?>|busque<me|nos?>|investig<a|ar><me|nos?>|investigue<me|nos?>|revis<a|e|ar>|encuentr<a|e><me|nos?>|encontr<ar|á><me|nos?>|consult<a|e|ar><me|nos?>|averigu<a|ar><me|nos?>|averigüe<me|nos?>|google<a|e|ar>|mir<a|e|ar>) (online|(en línea)|((en|por) (el|la)? (internet|web|red|(motor|buscador web))))? ((más? información (de|sobre|(acerca de)))|(acerca de)|sobre)? .what. (online|(en línea)|((en|por) (el|la)? (internet|web|red|(motor|buscador web))))? (ahora|(ahora mismo)|(ya mismo))? (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>)? qué (significa|(quiere decir)) .what. (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>)? quién<es?> (es|son|era<n?>|fue|fueron) .what. (por favor)?

@@ -1,18 +1,25 @@
 addition:
-  - más|(suma<r|ando?>|añad<a|e|ir|ido|iendo>|agrega<r?> (a|con)?)
+  - más|adición
+  - (sum<a|e|ar|ado|ando>|añad<a|e|ir|ido|iendo>|agreg<a|ue|ar|ado|ando>) (a|con)?
 
 subtraction:
-  - menos|sustraer|restar|restando
+  - menos|sustracción
+  - (rest<a|e|ar|ado|ando>|sustr<ae|aiga|aer|aído|ayendo>|quit<a|e|ar|ado|ando>) de?
 
 multiplication:
-  - por|(m<o|i|u>ltiplica<r|ndo|do> por?)
+  - por|x|veces
+  - (multiplic<a|ar|ado|ando>|multiplique|multiplicación) por?
+  - producto de?
 
 division:
-  - entre|(dividir|division|dividendo|dividido por|entre?)
+  - entre|sobre
+  - partido (por|de|entre)?
+  - (divid<e|a|ir|ido|iendo>|división) (por|entre|para)?
 
 power:
-  - elevado? a la (potencia<do?>|exponente)? (por|de)?
+  - elevado (a|al) (la? (potencia|exponente) de?)?
+  - a la ((potencia|exponente) de?)?
+  - potenciado (a|por)?
 
 square_root:
-  - la? raiz cuadrada de?
-  - radical cuadrado de?
+  - la? raíz cuadrada? de?

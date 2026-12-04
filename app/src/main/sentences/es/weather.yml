@@ -1,4 +1,7 @@
 current:
-  - (como|cual es el?)? (pronostico del)? clima (en|de? .where.)?
-  - como esta ahora|hoy mismo?
-  - esta|hay|hace frio|congelado|calor|caliente|soleado|lluvioso|lloviendo|nevando|nieve afuera|(en? .where.)?
+  - (di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>|muestr<a|e><me|nos?>|mostr<ar|á><me|nos?>)? qué (tiempo|clima|temperatura) (hace|está|hay|tenemos) (hoy|ahora|(ahora mismo)|actualmente|aquí|<a?>fuera)? (en|de|para .where. (hoy|ahora|(ahora mismo)|actualmente|aquí|<a?>fuera)?)? (por favor)?
+  - (di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>|muestr<a|e><me|nos?>|mostr<ar|á><me|nos?>)? ((cómo|cuál) (es|está))|(qué tal está?) ((el (tiempo|clima|pronóstico ((del|de) (tiempo|clima))?))|(la (temperatura|meteo|previsión ((del|de) (tiempo|clima))?))) (en|de|para .where. (hoy|ahora|(ahora mismo)|actualmente|aquí|<a?>fuera)?)? (por favor)?
+  - (di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>|muestr<a|e><me|nos?>|mostr<ar|á><me|nos?>)? (((el|la)? (pronóstico|previsión) ((del|de) (tiempo|clima))?)|(el tiempo)|clima|temperatura|meteo) (hoy|ahora|(ahora mismo)|actualmente|aquí|<a?>fuera)? (en|de|para .where. (hoy|ahora|(ahora mismo)|actualmente|aquí|<a?>fuera)?)? (por favor)?
+  - (di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>)? ((cuántos grados (hace<n?>|hay|tenemos))|(a cuántos grados estamos)|(qué temperatura (hace|hay|tenemos))) (hoy|ahora|(ahora mismo)|actualmente|aquí|<a?>fuera)? (en|de|para .where. (hoy|ahora|(ahora mismo)|actualmente|aquí|<a?>fuera)?)? (por favor)?
+  - ((cómo (está|hace))|(qué tal (está|hace)?)) (<a?>fuera|(en el exterior)|(en la calle)) (por favor)?
+  - (((está|hay|hace) (frío|fresco|helado|calor|caliente|caluroso|sol|soleado|nubes|nublado|despejado|lluvia|lluvioso|nieve|viento|ventoso|niebla|tormenta|(buen|mal tiempo)|lloviendo|nevando|granizando|helando))|llueve|nieva|graniza|(va a (llover|nevar|granizar))) (hoy|ahora|(ahora mismo)|actualmente|aquí|<a?>fuera)? (en|de|para .where. (hoy|ahora|(ahora mismo)|actualmente|aquí|<a?>fuera)?)? (por favor)?
