@@ -1,0 +1,6 @@
+turn_on:
+  - (enciend<e|a><me|nos?>|enciendes|encend<er|é><me|nos?>|prend<e|a|er><me|nos?>|prendes|activ<a|e|ar><me|nos?>|activas|habilit<a|e|ar><me|nos?>|habilitas|pon<ga|er|é?><me|nos?>|pones|abr<e|a|ir|í><me|nos?>|abres) la|el|una|un|mi? linterna|luz|flash|lámpara|foco|antorcha (del? flash)? (de la cámara)? (del teléfono|móvil|celular)? (por favor)?
+  - (d<a|e|ar><me|nos?>|das|haz<me|nos?>|haga<me|nos?>|hac<er|é><me|nos?>|haces) (un poco de)? luz (por favor)?
+
+turn_off:
+  - (apag<a|ue|ar><me|nos?>|apagas|desactiv<a|e|ar><me|nos?>|desactivas|deshabilit<a|e|ar><me|nos?>|deshabilitas|quit<a|e|ar><me|nos?>|quitas|cierr<a|e><me|nos?>|cierras|cerr<ar|á><me|nos?>) la|el|una|un|mi? linterna|luz|flash|lámpara|foco|antorcha (del? flash)? (de la cámara)? (del teléfono|móvil|celular)? (por favor)?
