@@ -1,2 +1,3 @@
 query:
-  - abre|inicia|abrir|inicia|iniciar|corre|lanza|ejecuta (app|apli|programa|aplicacion? .what.)|(.what. app|programa|apli|aplicacion?)
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (abr<e|a|ir|í><me|nos?>|inici<a|e|ar|á><me|nos?>|corr<e|a|er>|lanz<a|ar>|lance|ejecut<a|e|ar>|arranc<a|ar>|arranque|(entr<a|e|ar> (en|a))) (((el|la)? (app|apli|programa|aplicación) de? .what.)|((el|la)? .what. (app|apli|programa|aplicación))|((el|la)? .what.)) (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (muestr<a|e><me|nos?>|mostr<ar|á><me|nos?>|ve<r?>|vea|pon<ga|er|é?><me|nos?>) (el|la)? (app|apli|programa|aplicación) de? .what. (por favor)?
