@@ -1,0 +1,16 @@
+read_unread:
+  - (read|check|show|list|get me?)? my|the? unread|new beeper? message<s?>|chat<s?> (on|via|in .protocol.)?
+  - (read|check|show|list|get me?)? my|the? unread|new .protocol. message<s?>|chat<s?>
+  - (do i have)|((are there) any?) unread|new beeper? message<s?>|chat<s?> (on|via|in .protocol.)?
+  - (read|check|show|list|get me?)? my|the? beeper message<s?>|chat<s?> (on|via|in .protocol.)?
+  - (what s|is|are)|whats my|the? unread|new beeper? message<s?>|chat<s?> (on|via|in .protocol.)?
+
+read_from:
+  - read|check|show|get me? my|the? latest|recent|last|unread|new? beeper? message<s?>|chat<s?> from|with .who. (on|via|in .protocol.)?
+  - (what did .who. say|send|write|message me? (on|via|in .protocol.)?)
+
+send:
+  - send a|the? beeper? message|text to .who. (on|via|in .protocol.)? (saying|that .message.)?
+  - send a|the? .protocol. message|text to .who. (saying|that .message.)?
+  - message|text .who. (on|via|in .protocol.)? (saying|that .message.)?
+  - tell .who. (on|via|in .protocol.) that? .message.
