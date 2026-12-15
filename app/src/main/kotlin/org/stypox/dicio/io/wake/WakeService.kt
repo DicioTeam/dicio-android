@@ -27,14 +27,20 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.stypox.dicio.MainActivity
 import org.stypox.dicio.MainActivity.Companion.ACTION_WAKE_WORD
 import org.stypox.dicio.R
 import org.stypox.dicio.di.SttInputDeviceWrapper
 import org.stypox.dicio.di.WakeDeviceWrapper
+import org.stypox.dicio.di.WakeMicCoordinator
 import org.stypox.dicio.eval.SkillEvaluator
+import org.stypox.dicio.io.input.SttState
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -47,6 +53,7 @@ class WakeService : Service() {
     private val scope = CoroutineScope(Dispatchers.Default + job)
 
     private val listening = AtomicBoolean(false)
+    private val listeningFlow = MutableStateFlow(false)
 
     @Inject
     lateinit var skillEvaluator: SkillEvaluator
@@ -54,6 +61,8 @@ class WakeService : Service() {
     lateinit var sttInputDevice: SttInputDeviceWrapper
     @Inject
     lateinit var wakeDevice: WakeDeviceWrapper
+    @Inject
+    lateinit var wakeMicCoordinator: WakeMicCoordinator
 
     private val handler = Handler(Looper.getMainLooper())
     private val releaseSttResourcesRunnable = Runnable {
@@ -87,6 +96,7 @@ class WakeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP_WAKE_SERVICE) {
             listening.set(false)
+            listeningFlow.value = false
             return START_NOT_STICKY
         }
 
@@ -100,8 +110,11 @@ class WakeService : Service() {
         if (listening.getAndSet(true)) {
             return START_STICKY // if we were already listening, do nothing more
         }
+        listeningFlow.value = true
 
         if (ContextCompat.checkSelfPermission(this, RECORD_AUDIO) != PERMISSION_GRANTED) {
+            listening.set(false)
+            listeningFlow.value = false
             stopWithMessage("Could not start WakeService: microphone permission not granted")
             return START_NOT_STICKY
         }
@@ -111,17 +124,24 @@ class WakeService : Service() {
             WakeState.Loading,
             WakeState.Loaded -> {}
             else -> {
+                listening.set(false)
+                listeningFlow.value = false
                 stopWithMessage("Could not start WakeService: wake word device not ready")
                 return START_NOT_STICKY
             }
         }
 
+        isServiceActive.set(true)
         scope.launch {
             try {
                 listenForWakeWord()
                 stopWithMessage() // exit normally, as the user just stopped the service
             } catch (t: Throwable) {
                 stopWithMessage("Cannot continue listening for wake word", t)
+            } finally {
+                isServiceActive.set(false)
+                listening.set(false)
+                listeningFlow.value = false
             }
         }
 
@@ -129,7 +149,10 @@ class WakeService : Service() {
     }
 
     override fun onDestroy() {
+        isServiceActive.set(false)
         listening.set(false)
+        listeningFlow.value = false
+        wakeMicCoordinator.releaseWakeMic()
         job.cancel()
         wakeDevice.reinitializeToReleaseResources()
         super.onDestroy()
@@ -185,52 +208,178 @@ class WakeService : Service() {
         startForeground(FOREGROUND_NOTIFICATION_ID, notification)
     }
 
-    private fun listenForWakeWord() {
+    private data class RecordLoopResult(
+        val wakeWordTriggered: Boolean,
+        val audioRecordOk: Boolean,
+    )
+
+    private suspend fun listenForWakeWord() {
+        var nextWakeWordAllowed = Instant.MIN
+        var consecutiveAudioFailures = 0
+
+        while (listening.get()) {
+            // Wait until STT no longer needs the microphone (or the service is stopped)
+            if (wakeMicCoordinator.pauseRequested.value) {
+                Log.d(TAG, "WakeService paused waiting for STT to finish")
+            }
+            combine(wakeMicCoordinator.pauseRequested, listeningFlow) { paused, isListening ->
+                !paused || !isListening
+            }.first { it }
+
+            if (!listening.get()) {
+                break
+            }
+
+            if (ContextCompat.checkSelfPermission(this, RECORD_AUDIO) != PERMISSION_GRANTED) {
+                throw SecurityException("Microphone permission revoked while WakeService was running")
+            }
+
+            if (!wakeMicCoordinator.tryAcquireWakeMic()) {
+                continue
+            }
+
+            val result = try {
+                wakeDevice.reset()
+                recordUntilPauseOrWakeWord(nextWakeWordAllowed)
+            } finally {
+                wakeMicCoordinator.releaseWakeMic()
+            }
+
+            if (result.wakeWordTriggered) {
+                nextWakeWordAllowed = Instant.now().plusMillis(WAKE_WORD_BACKOFF_MILLIS)
+                consecutiveAudioFailures = 0
+                onWakeWordDetected()
+            } else if (!result.audioRecordOk && listening.get() && !wakeMicCoordinator.pauseRequested.value) {
+                consecutiveAudioFailures += 1
+                val retryDelay = (AUDIO_FAILURE_RETRY_DELAY_MILLIS shl minOf(consecutiveAudioFailures - 1, 3))
+                    .coerceAtMost(MAX_AUDIO_FAILURE_RETRY_DELAY_MILLIS)
+                Log.w(TAG, "AudioRecord unavailable (attempt $consecutiveAudioFailures), retrying in ${retryDelay}ms")
+                delay(retryDelay)
+            } else {
+                consecutiveAudioFailures = 0
+            }
+        }
+    }
+
+    private fun recordUntilPauseOrWakeWord(nextWakeWordAllowed: Instant): RecordLoopResult {
+        val minBufferSize = AudioRecord.getMinBufferSize(
+            SAMPLE_RATE_HZ,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+        )
+        val bufferSize = if (minBufferSize > 0) {
+            maxOf(MIN_AUDIO_BUFFER_BYTES, minBufferSize)
+        } else {
+            MIN_AUDIO_BUFFER_BYTES
+        }
+
         @SuppressLint("MissingPermission")
         val ar = AudioRecord(
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
-            16000,
+            SAMPLE_RATE_HZ,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
-            6400,
+            bufferSize,
         )
 
-        var audio = ShortArray(0)
-        var nextWakeWordAllowed = Instant.MIN
+        if (ar.state != AudioRecord.STATE_INITIALIZED) {
+            Log.w(TAG, "AudioRecord failed to initialize (state=${ar.state})")
+            ar.release()
+            return RecordLoopResult(wakeWordTriggered = false, audioRecordOk = false)
+        }
 
+        var audio = ShortArray(0)
         try {
-            ar.startRecording()
-            while (listening.get()) {
-                if (audio.size != wakeDevice.frameSize()) {
-                    audio = ShortArray(wakeDevice.frameSize())
+            try {
+                ar.startRecording()
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "AudioRecord.startRecording() failed", e)
+                return RecordLoopResult(wakeWordTriggered = false, audioRecordOk = false)
+            }
+
+            if (ar.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                Log.w(TAG, "AudioRecord not in recording state (${ar.recordingState})")
+                return RecordLoopResult(wakeWordTriggered = false, audioRecordOk = false)
+            }
+            Log.d(TAG, "WakeService AudioRecord started")
+
+            var consecutiveZeroReads = 0
+            while (listening.get() && !wakeMicCoordinator.pauseRequested.value) {
+                val frameSize = wakeDevice.frameSize()
+                if (frameSize <= 0) {
+                    return RecordLoopResult(wakeWordTriggered = false, audioRecordOk = false)
+                }
+                if (audio.size != frameSize) {
+                    audio = ShortArray(frameSize)
                 }
 
-                ar.read(audio, 0, audio.size)
+                var offset = 0
+                while (offset < audio.size &&
+                    listening.get() &&
+                    !wakeMicCoordinator.pauseRequested.value
+                ) {
+                    val read = try {
+                        ar.read(audio, offset, audio.size - offset)
+                    } catch (e: IllegalStateException) {
+                        Log.w(TAG, "AudioRecord.read() threw IllegalStateException", e)
+                        return RecordLoopResult(wakeWordTriggered = false, audioRecordOk = false)
+                    }
+                    if (read < 0) {
+                        Log.w(TAG, "AudioRecord.read() returned error code $read")
+                        return RecordLoopResult(wakeWordTriggered = false, audioRecordOk = false)
+                    } else if (read == 0) {
+                        consecutiveZeroReads += 1
+                        if (consecutiveZeroReads >= MAX_CONSECUTIVE_ZERO_READS) {
+                            Log.w(TAG, "AudioRecord.read() returned 0 $consecutiveZeroReads times, reinitializing")
+                            return RecordLoopResult(wakeWordTriggered = false, audioRecordOk = false)
+                        }
+                        Thread.sleep(10)
+                        break
+                    }
+                    consecutiveZeroReads = 0
+                    offset += read
+                }
+
+                if (offset < audio.size) {
+                    // Interrupted mid-frame by pause/stop or empty read
+                    continue
+                }
 
                 val wakeWordDetected = wakeDevice.processFrame(audio)
-                if (wakeWordDetected && Instant.now() > nextWakeWordAllowed) {
-                    nextWakeWordAllowed = Instant.now().plusMillis(WAKE_WORD_BACKOFF_MILLIS)
-                    onWakeWordDetected()
-                }
-
                 lastHeard.set(Instant.now())
+                if (wakeWordDetected && Instant.now() > nextWakeWordAllowed) {
+                    return RecordLoopResult(wakeWordTriggered = true, audioRecordOk = true)
+                }
             }
+
+            return RecordLoopResult(wakeWordTriggered = false, audioRecordOk = true)
         } finally {
-            ar.stop()
+            try {
+                if (ar.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                    ar.stop()
+                }
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "AudioRecord.stop() failed", e)
+            }
             ar.release()
+            Log.d(TAG, "WakeService AudioRecord released")
         }
     }
 
     private fun onWakeWordDetected() {
         Log.d(TAG, "Wake word detected")
 
-        val intent = Intent(this, MainActivity::class.java)
-        intent.setAction(ACTION_WAKE_WORD)
-        intent.setFlags(FLAG_ACTIVITY_NEW_TASK)
-
         // Start listening and pass STT events to the skill evaluator.
         // Note that this works even if the MainActivity is opened later!
-        sttInputDevice.tryLoad(skillEvaluator::processInputEvent)
+        val sttStarted = sttInputDevice.tryLoad(skillEvaluator::processInputEvent)
+
+        val intent = Intent(this, MainActivity::class.java).apply {
+            action = ACTION_WAKE_WORD
+            flags = FLAG_ACTIVITY_NEW_TASK
+            if (!sttStarted && sttInputDevice.uiState.value == SttState.Loaded) {
+                putExtra(MainActivity.EXTRA_RETRY_START_STT, true)
+            }
+        }
 
         // Unload the STT after a while because it would be using RAM uselessly
         handler.removeCallbacks(releaseSttResourcesRunnable)
@@ -337,8 +486,9 @@ class WakeService : Service() {
             }
         }
 
-        // Consider the service running if it processed any audio data within the past half second.
-        fun isRunning(): Boolean = lastHeard.get()?.isAfter(Instant.now().minusMillis(500)) == true
+        // Consider the service running while active (even if paused for STT) or recently heard.
+        fun isRunning(): Boolean =
+            isServiceActive.get() || lastHeard.get()?.isAfter(Instant.now().minusMillis(500)) == true
 
         /**
          * On Android 10+ cancels any notification telling the user that the Dicio wake word was
@@ -351,9 +501,15 @@ class WakeService : Service() {
             }
         }
 
+        private val isServiceActive = AtomicBoolean(false)
         private val lastHeard = AtomicReference<Instant>()
 
         private val TAG = WakeService::class.simpleName
+        private const val SAMPLE_RATE_HZ = 16000
+        private const val MIN_AUDIO_BUFFER_BYTES = 6400
+        private const val MAX_CONSECUTIVE_ZERO_READS = 20
+        private const val AUDIO_FAILURE_RETRY_DELAY_MILLIS = 500L
+        private const val MAX_AUDIO_FAILURE_RETRY_DELAY_MILLIS = 4000L
         private const val FOREGROUND_NOTIFICATION_CHANNEL_ID =
             "org.stypox.dicio.io.wake.WakeService.FOREGROUND"
         private const val START_NOTIFICATION_CHANNEL_ID =
