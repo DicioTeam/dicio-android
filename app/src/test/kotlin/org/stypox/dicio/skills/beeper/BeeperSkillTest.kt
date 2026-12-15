@@ -13,18 +13,21 @@ import org.dicio.skill.context.SpeechOutputDevice
 import org.dicio.skill.skill.InteractionPlan
 import org.dicio.skill.skill.Skill
 import org.dicio.skill.skill.SkillOutput
+import org.dicio.skill.skill.Specificity
 import org.dicio.skill.standard.util.MatchHelper
+import org.stypox.dicio.MockSkill
+import org.stypox.dicio.eval.SkillRanker
 import org.stypox.dicio.mocked
 import org.stypox.dicio.sentences.Sentences
 import java.util.Locale
 
 private class TestSkillContext(
     input: String,
-    override val parserFormatter: ParserFormatter = ParserFormatter(Locale.ENGLISH),
+    override val locale: Locale = Locale.ENGLISH,
+    override val sentencesLanguage: String = locale.language,
+    override val parserFormatter: ParserFormatter = ParserFormatter(locale),
 ) : SkillContext {
     override val android: Context get() = mocked()
-    override val locale: Locale = Locale.ENGLISH
-    override val sentencesLanguage: String = "en"
     override val speechOutputDevice: SpeechOutputDevice get() = mocked()
     override val previousOutput: SkillOutput? = null
     override val standardMatchHelper: MatchHelper = MatchHelper(parserFormatter, input)
@@ -102,29 +105,54 @@ private fun makeChat(
     oneToOne = true,
 )
 
-private fun makeSkill(repo: FakeBeeperRepository): BeeperSkill {
+private fun makeSkill(
+    repo: FakeBeeperRepository,
+    lang: String = "en",
+): BeeperSkill {
     return BeeperSkill(
         correspondingSkillInfo = BeeperInfo,
-        data = Sentences.Beeper["en"]!!,
-        yesNoData = Sentences.UtilYesNo["en"]!!,
+        data = Sentences.Beeper[lang]!!,
+        yesNoData = Sentences.UtilYesNo[lang]!!,
         repository = repo,
         ioDispatcher = Dispatchers.Unconfined,
     )
 }
 
-private suspend fun runSkill(skill: BeeperSkill, input: String): Pair<Sentences.Beeper, SkillOutput> {
-    val ctx = TestSkillContext(input)
+private suspend fun runSkill(
+    skill: BeeperSkill,
+    input: String,
+    locale: Locale = Locale.ENGLISH,
+): Pair<Sentences.Beeper, SkillOutput> {
+    val ctx = TestSkillContext(input, locale = locale)
     val (score, parsed) = skill.score(ctx, input)
     (score.scoreIn01Range() > 0.85f) shouldBe true
     val output = skill.generateOutput(ctx, parsed)
     return parsed to output
 }
 
-private suspend fun <T> runSubSkill(skill: Skill<T>, input: String): SkillOutput {
-    val ctx = TestSkillContext(input)
+private suspend fun <T> runSubSkill(
+    skill: Skill<T>,
+    input: String,
+    locale: Locale = Locale.ENGLISH,
+): SkillOutput {
+    val ctx = TestSkillContext(input, locale = locale)
     val (score, data) = skill.score(ctx, input)
     (score.scoreIn01Range() > 0.85f) shouldBe true
     return skill.generateOutput(ctx, data)
+}
+
+private suspend fun runFromBatch(
+    nextSkills: List<Skill<*>>,
+    input: String,
+    locale: Locale = Locale.ENGLISH,
+): SkillOutput? {
+    val ranker = SkillRanker(
+        defaultSkillBatch = emptyList(),
+        fallbackSkill = MockSkill(Specificity.LOW, 0.0f),
+    )
+    ranker.addBatchToTop(nextSkills)
+    val ctx = TestSkillContext(input, locale = locale)
+    return ranker.getBest(ctx, input)?.generateOutput(ctx)
 }
 
 /**
@@ -287,6 +315,106 @@ class BeeperSkillTest : StringSpec({
             .shouldBeInstanceOf<BeeperOutput.SendResult>()
         result.status shouldBe BeeperOutput.SendStatus.SENT
         repo.sentMessages shouldBe listOf("!alice" to "on my way")
+    }
+
+    "send allows cancelling at the contact selection stage in English" {
+        val aliceWa = makeChat("!wa", "Alice", protocol = "whatsapp", timestamp = 200L)
+        val aliceSig = makeChat("!sig", "Alice", protocol = "signal", timestamp = 100L)
+        val repo = FakeBeeperRepository(allChats = listOf(aliceWa, aliceSig))
+        val skill = makeSkill(repo)
+
+        val (_, output) = runSkill(skill, "send a message to alice saying hello")
+        val choose = output.shouldBeInstanceOf<BeeperOutput.ChooseChat>()
+        choose.chats shouldHaveSize 2
+
+        val plan = choose.getInteractionPlan(TestSkillContext("cancel"))
+            .shouldBeInstanceOf<InteractionPlan.ReplaceSubInteraction>()
+        plan.nextSkills shouldHaveSize 3
+
+        for (phrase in listOf(
+            "cancel",
+            "cancel sending",
+            "cancel the message",
+            "never mind",
+            "none of them",
+            "no",
+            "stop",
+            "don't send it",
+        )) {
+            val cancelled = runFromBatch(plan.nextSkills, phrase)
+                .shouldBeInstanceOf<BeeperOutput.SendResult>()
+            cancelled.chat.shouldBeNull()
+            cancelled.status shouldBe BeeperOutput.SendStatus.CANCELLED
+            cancelled.getInteractionPlan(TestSkillContext(phrase)) shouldBe InteractionPlan.FinishInteraction
+        }
+
+        // Affirmative "yes" must not cancel the selection
+        runFromBatch(plan.nextSkills, "yes").shouldBeNull()
+
+        // Selecting a chat by network or ordinal still advances to ConfirmSend
+        val byProtocol = runFromBatch(plan.nextSkills, "signal")
+            .shouldBeInstanceOf<BeeperOutput.ConfirmSend>()
+        byProtocol.chat shouldBe aliceSig
+        byProtocol.message shouldBe "hello"
+
+        val byIndex = runFromBatch(plan.nextSkills, "second")
+            .shouldBeInstanceOf<BeeperOutput.ConfirmSend>()
+        byIndex.chat shouldBe aliceSig
+        byIndex.message shouldBe "hello"
+
+        repo.sentMessages shouldHaveSize 0
+    }
+
+    "send allows cancelling at the contact selection stage in German" {
+        val aliceWa = makeChat("!wa", "Alice", protocol = "whatsapp", timestamp = 200L)
+        val aliceSig = makeChat("!sig", "Alice", protocol = "signal", timestamp = 100L)
+        val repo = FakeBeeperRepository(allChats = listOf(aliceWa, aliceSig))
+        val skill = makeSkill(repo, lang = "de")
+
+        val (_, output) = runSkill(
+            skill,
+            "schreib eine nachricht an alice",
+            locale = Locale.GERMAN,
+        )
+        val choose = output.shouldBeInstanceOf<BeeperOutput.ChooseChat>()
+        val plan = choose.getInteractionPlan(TestSkillContext("abbrechen", locale = Locale.GERMAN))
+            .shouldBeInstanceOf<InteractionPlan.ReplaceSubInteraction>()
+
+        for (phrase in listOf(
+            "abbrechen",
+            "senden abbrechen",
+            "nein",
+            "keine",
+            "vergiss es",
+        )) {
+            val cancelled = runFromBatch(plan.nextSkills, phrase, locale = Locale.GERMAN)
+                .shouldBeInstanceOf<BeeperOutput.SendResult>()
+            cancelled.chat.shouldBeNull()
+            cancelled.status shouldBe BeeperOutput.SendStatus.CANCELLED
+        }
+
+        // Selecting by network still advances to AskMessage
+        val byProtocol = runFromBatch(plan.nextSkills, "signal", locale = Locale.GERMAN)
+            .shouldBeInstanceOf<BeeperOutput.AskMessage>()
+        byProtocol.chat shouldBe aliceSig
+        repo.sentMessages shouldHaveSize 0
+    }
+
+    "cancel sentences do not trigger BeeperSkill at top level" {
+        val repo = FakeBeeperRepository()
+        val enSkill = makeSkill(repo, lang = "en")
+        for (phrase in listOf("cancel", "no", "stop", "never mind")) {
+            val ctx = TestSkillContext(phrase)
+            val (score, _) = enSkill.score(ctx, phrase)
+            score.scoreIn01Range() shouldBe 0.0f
+        }
+
+        val deSkill = makeSkill(repo, lang = "de")
+        for (phrase in listOf("abbrechen", "nein", "stopp", "vergiss es")) {
+            val ctx = TestSkillContext(phrase, locale = Locale.GERMAN)
+            val (score, _) = deSkill.score(ctx, phrase)
+            score.scoreIn01Range() shouldBe 0.0f
+        }
     }
 
     "maps provider unavailable and permission denied results cleanly" {

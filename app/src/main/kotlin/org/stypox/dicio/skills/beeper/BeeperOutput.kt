@@ -20,9 +20,12 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.dicio.skill.context.SkillContext
+import org.dicio.skill.skill.AlwaysWorstScore
 import org.dicio.skill.skill.InteractionPlan
+import org.dicio.skill.skill.Score
 import org.dicio.skill.skill.Skill
 import org.dicio.skill.skill.SkillOutput
+import org.dicio.skill.skill.Specificity
 import org.dicio.skill.standard.StandardRecognizerData
 import org.stypox.dicio.R
 import org.stypox.dicio.io.graphical.Body
@@ -252,23 +255,54 @@ sealed interface BeeperOutput : SkillOutput {
      * Prompts the user to disambiguate between multiple matching chats (for example, the same
      * contact on WhatsApp and Signal).
      *
-     * Registers both [BeeperChatChooserName] (`LOW` specificity) and, when a number parser is
-     * available, [BeeperChatChooserIndex] (`HIGH` specificity) so the user can answer either by
-     * network/name ("Signal") or by position ("the second one").
+     * Registers [BeeperChatChooserName] (`LOW` specificity), [BeeperChatChooserIndex] (`HIGH`
+     * specificity, when a number parser is available), and—when [onCancel] is provided—an inline
+     * cancel sub-skill (`HIGH` specificity) recognizing [Sentences.Beeper.Cancel] and
+     * [Sentences.UtilYesNo.No] so the user can choose by network/name ("Signal"), by position
+     * ("the second one"), or cancel the flow ("cancel", "no").
      */
     class ChooseChat(
         val chats: List<BeeperChat>,
         private val onChatSelected: suspend (SkillContext, BeeperChat) -> SkillOutput,
+        private val beeperData: StandardRecognizerData<Sentences.Beeper>? = null,
+        private val yesNoData: StandardRecognizerData<Sentences.UtilYesNo>? = null,
+        private val onCancel: (suspend (SkillContext) -> SkillOutput)? = null,
     ) : BeeperOutput {
         override fun getSpeechOutput(ctx: SkillContext): String =
             ctx.getString(R.string.skill_beeper_choose_chat, chats.size)
 
         override fun getInteractionPlan(ctx: SkillContext): InteractionPlan {
             val nextSkills = mutableListOf<Skill<*>>(
-                BeeperChatChooserName(chats, onChatSelected)
+                BeeperChatChooserName(chats, onChatSelected),
             )
             if (ctx.parserFormatter != null) {
                 nextSkills.add(BeeperChatChooserIndex(chats, onChatSelected))
+            }
+            if (onCancel != null && (beeperData != null || yesNoData != null)) {
+                nextSkills.add(
+                    object : Skill<Unit>(BeeperInfo, Specificity.HIGH) {
+                        override fun score(ctx: SkillContext, input: String): Pair<Score, Unit> {
+                            val cancelScore: Score = beeperData?.score(ctx, input)
+                                ?.let { (score, result) ->
+                                    if (result is Sentences.Beeper.Cancel) score else AlwaysWorstScore
+                                } ?: AlwaysWorstScore
+                            val noScore: Score = yesNoData?.score(ctx, input)
+                                ?.let { (score, result) ->
+                                    if (result is Sentences.UtilYesNo.No) score else AlwaysWorstScore
+                                } ?: AlwaysWorstScore
+
+                            val bestScore = if (cancelScore.isBetterThan(noScore)) cancelScore else noScore
+                            return Pair(bestScore, Unit)
+                        }
+
+                        override suspend fun generateOutput(
+                            ctx: SkillContext,
+                            inputData: Unit,
+                        ): SkillOutput {
+                            return onCancel(ctx)
+                        }
+                    }
+                )
             }
             return InteractionPlan.ReplaceSubInteraction(
                 reopenMicrophone = true,
@@ -402,12 +436,12 @@ sealed interface BeeperOutput : SkillOutput {
     }
 
     data class SendResult(
-        val chat: BeeperChat,
+        val chat: BeeperChat?,
         val status: SendStatus,
         val detail: String? = null,
     ) : BeeperOutput {
         override fun getSpeechOutput(ctx: SkillContext): String {
-            val title = chat.title.ifBlank { chat.roomId }
+            val title = chat?.title?.ifBlank { chat.roomId }.orEmpty()
             return when (status) {
                 SendStatus.SENT -> ctx.getString(R.string.skill_beeper_sent, title)
                 SendStatus.FAILED -> ctx.getString(R.string.skill_beeper_send_failed, title)

@@ -156,3 +156,4 @@ skills:
             type: string
           - id: protocol
             type: string
+      - id: cancel
