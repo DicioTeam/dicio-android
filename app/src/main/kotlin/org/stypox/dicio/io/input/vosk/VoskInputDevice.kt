@@ -75,6 +75,8 @@ class VoskInputDevice(
     private val _state: MutableStateFlow<VoskState>
     private val _uiState: MutableStateFlow<SttState>
     override val uiState: StateFlow<SttState>
+    private val stateLock = Any()
+    private val audioLifecycleLock = Any()
 
     private var operationsJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.Default)
@@ -99,12 +101,34 @@ class VoskInputDevice(
         uiState = _uiState
 
         scope.launch {
-            _state.collect { _uiState.value = it.toUiState() }
-        }
-
-        scope.launch {
             // perform initialization again every time the locale changes
             nextLocaleFlow.collect { reinit(it) }
+        }
+    }
+
+    private fun setState(newState: VoskState) {
+        synchronized(stateLock) {
+            _state.value = newState
+            _uiState.value = newState.toUiState()
+        }
+    }
+
+    private fun compareAndSetState(expect: VoskState, update: VoskState): Boolean {
+        synchronized(stateLock) {
+            return if (_state.compareAndSet(expect, update)) {
+                _uiState.value = update.toUiState()
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    private fun getAndUpdateState(transform: (VoskState) -> VoskState): VoskState {
+        synchronized(stateLock) {
+            val prev = _state.getAndUpdate(transform)
+            _uiState.value = _state.value.toUiState()
+            return prev
         }
     }
 
@@ -145,11 +169,11 @@ class VoskInputDevice(
 
         // reinitialize and emit the new state
         val initialState = init(locale)
-        _state.emit(initialState)
+        setState(initialState)
     }
 
     private suspend fun deinit() {
-        val prevState = _state.getAndUpdate { NotInitialized }
+        val prevState = getAndUpdateState { NotInitialized }
         when (prevState) {
             // either interrupt the current
             is Downloading -> {
@@ -162,15 +186,18 @@ class VoskInputDevice(
             }
             is Loading -> {
                 operationsJob?.join()
-                when (val s = _state.getAndUpdate { NotInitialized }) {
+                when (val s = getAndUpdateState { NotInitialized }) {
                     NotInitialized -> {} // everything is ok
                     is Loaded -> {
-                        s.speechService.stop()
-                        s.speechService.shutdown()
+                        synchronized(audioLifecycleLock) {
+                            s.model.close()
+                        }
                     }
                     is Listening -> {
-                        stopListening(s.speechService, s.eventListener, true)
-                        s.speechService.shutdown()
+                        shutdownListeningState(s)
+                        synchronized(audioLifecycleLock) {
+                            s.model.close()
+                        }
                     }
                     else -> {
                         Log.w(TAG, "Unexpected state after loading: $s")
@@ -178,12 +205,15 @@ class VoskInputDevice(
                 }
             }
             is Loaded -> {
-                prevState.speechService.stop()
-                prevState.speechService.shutdown()
+                synchronized(audioLifecycleLock) {
+                    prevState.model.close()
+                }
             }
             is Listening -> {
-                stopListening(prevState.speechService, prevState.eventListener, true)
-                prevState.speechService.shutdown()
+                shutdownListeningState(prevState)
+                synchronized(audioLifecycleLock) {
+                    prevState.model.close()
+                }
             }
 
             // these states are all resting states, so there is nothing to interrupt
@@ -195,6 +225,28 @@ class VoskInputDevice(
             is ErrorUnzipping,
             is NotLoaded,
             is ErrorLoading -> {}
+        }
+    }
+
+    private fun shutdownListeningState(listeningState: Listening) {
+        synchronized(audioLifecycleLock) {
+            if (listeningState.isStopping.compareAndSet(false, true)) {
+                try {
+                    listeningState.speechService.stop()
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Error stopping SpeechService", e)
+                }
+                try {
+                    listeningState.speechService.shutdown()
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Error shutting down SpeechService", e)
+                }
+                try {
+                    listeningState.recognizer.close()
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Error closing Recognizer", e)
+                }
+            }
         }
     }
 
@@ -210,13 +262,18 @@ class VoskInputDevice(
      * `thenStartListeningEventListener == null`) at some point,
      * `false` if manual user intervention is required to start listening
      */
+    override fun canStartListening(): Boolean {
+        val s = _state.value
+        return s == NotLoaded || s is ErrorLoading || s is Loaded
+    }
+
     override fun tryLoad(thenStartListeningEventListener: ((InputEvent) -> Unit)?): Boolean {
         val s = _state.value
         if (s == NotLoaded || s is ErrorLoading) {
             load(thenStartListeningEventListener)
             return true
         } else if (thenStartListeningEventListener != null && s is Loaded) {
-            startListening(s.speechService, thenStartListeningEventListener)
+            startListening(s.model, thenStartListeningEventListener)
             return true
         } else {
             return false
@@ -249,7 +306,7 @@ class VoskInputDevice(
             is NotLoaded -> load(eventListener)
             is Loading -> toggleThenStartListening(eventListener) // wait for loading to finish
             is ErrorLoading -> load(eventListener) // retry
-            is Loaded -> startListening(s.speechService, eventListener)
+            is Loaded -> startListening(s.model, eventListener)
             is Listening -> stopListening(s.speechService, s.eventListener, true)
         }
     }
@@ -269,7 +326,7 @@ class VoskInputDevice(
      * with downloading progress, until either [ErrorDownloading] or [Downloaded] are set as state.
      */
     private fun download(modelUrl: String) {
-        _state.value = Downloading(Progress.UNKNOWN)
+        setState(Downloading(Progress.UNKNOWN))
 
         operationsJob = scope.launch(Dispatchers.IO) {
             try {
@@ -278,7 +335,7 @@ class VoskInputDevice(
                     httpClient = okHttpClient,
                     cacheDir = cacheDir,
                 ) { progress ->
-                    _state.value = Downloading(progress)
+                    setState(Downloading(progress))
                 }
 
                 // downloadBinaryFilesWithPartial will update the sameModelUrlCheck file contents
@@ -289,11 +346,11 @@ class VoskInputDevice(
 
             } catch (e: IOException) {
                 Log.e(TAG, "Can't download Vosk model", e)
-                _state.value = ErrorDownloading(modelUrl, e)
+                setState(ErrorDownloading(modelUrl, e))
                 return@launch
             }
 
-            _state.value = Unzipping(Progress.UNKNOWN)
+            setState(Unzipping(Progress.UNKNOWN))
             unzipImpl() // reuse same job
         }
     }
@@ -302,7 +359,7 @@ class VoskInputDevice(
      * Sets the state to [Unzipping] and calls [unzipImpl] in the background.
      */
     private fun unzip() {
-        _state.value = Unzipping(Progress.UNKNOWN)
+        setState(Unzipping(Progress.UNKNOWN))
 
         operationsJob = scope.launch {
             unzipImpl()
@@ -323,11 +380,11 @@ class VoskInputDevice(
                 sourceZip = modelZipFile,
                 destinationDirectory = modelDirectory,
             ) { progress ->
-                _state.value = Unzipping(progress)
+                setState(Unzipping(progress))
             }
         } catch (e: Throwable) {
             Log.e(TAG, "Can't unzip Vosk model", e)
-            _state.value = ErrorUnzipping(e)
+            setState(ErrorUnzipping(e))
             return
         }
 
@@ -336,7 +393,7 @@ class VoskInputDevice(
             Log.w(TAG, "Can't delete Vosk model zip: $modelZipFile")
         }
 
-        _state.value = NotLoaded
+        setState(NotLoaded)
     }
 
     /**
@@ -347,38 +404,36 @@ class VoskInputDevice(
      * if the user clicked on the button while loading).
      */
     private fun load(thenStartListeningEventListener: ((InputEvent) -> Unit)?) {
-        _state.value = Loading(thenStartListeningEventListener)
+        setState(Loading(thenStartListeningEventListener))
 
         operationsJob = scope.launch {
-            val speechService: SpeechService
+            val model: Model
             try {
                 LibVosk.setLogLevel(if (BuildConfig.DEBUG) LogLevel.DEBUG else LogLevel.WARNINGS)
-                val model = Model(modelDirectory.absolutePath)
-                val recognizer = Recognizer(model, SAMPLE_RATE)
-                recognizer.setMaxAlternatives(ALTERNATIVE_COUNT)
-                speechService = SpeechService(recognizer, SAMPLE_RATE)
+                model = Model(modelDirectory.absolutePath)
             } catch (e: IOException) {
                 Log.e(TAG, "Can't load Vosk model", e)
-                _state.value = ErrorLoading(e)
+                setState(ErrorLoading(e))
                 return@launch
             }
 
-            if (!_state.compareAndSet(Loading(null), Loaded(speechService))) {
+            if (!compareAndSetState(Loading(null), Loaded(model))) {
                 val state = _state.value
                 if (state is Loading && state.thenStartListening != null) {
-                    // "state is Loading" will always be true except when the load() is begin
-                    // joined by init().
+                    // "state is Loading" will always be true except when the load() is being
+                    // joined by deinit().
                     // "state.thenStartListening" might be "null" if, in the brief moment between
                     // the compareAndSet() and reading _state.value, the state was changed by
                     // toggleThenStartListening().
-                    startListening(speechService, state.thenStartListening)
+                    startListening(model, state.thenStartListening)
 
-                } else if (!_state.compareAndSet(Loading(null, true), Loaded(speechService))) {
+                } else if (!compareAndSetState(Loading(null, true), Loaded(model))) {
                     // The current state is not the Loading state, which is unexpected. This means
-                    // that load() is begin joined by init(), which is reinitializing everything,
-                    // so we should drop the speechService.
-                    speechService.stop()
-                    speechService.shutdown()
+                    // that load() is being joined by deinit(), which is reinitializing everything,
+                    // so we should drop the model.
+                    synchronized(audioLifecycleLock) {
+                        model.close()
+                    }
                 }
 
             } // else, the state was set to Loaded, so no need to do anything
@@ -396,14 +451,14 @@ class VoskInputDevice(
      */
     private fun toggleThenStartListening(eventListener: (InputEvent) -> Unit) {
         if (
-            !_state.compareAndSet(Loading(null), Loading(eventListener)) &&
-            !_state.compareAndSet(Loading(eventListener), Loading(null))
+            !compareAndSetState(Loading(null), Loading(eventListener)) &&
+            !compareAndSetState(Loading(eventListener), Loading(null))
         ) {
             // may happen if load() changes the state in the brief moment between when the state is
             // first checked before calling this function, and when the checks above are performed
             Log.w(TAG, "Cannot toggle thenStartListening")
             when (val newValue = _state.value) {
-                is Loaded -> startListening(newValue.speechService, eventListener)
+                is Loaded -> startListening(newValue.model, eventListener)
                 is Listening -> stopListening(newValue.speechService, newValue.eventListener, true)
                 is ErrorLoading -> {} // ignore the user's click
                 // the else should never happen, since load() only transitions from Loading(...) to
@@ -414,28 +469,89 @@ class VoskInputDevice(
     }
 
     /**
-     * Starts the speech service listening, and changes the state to [Listening].
+     * Creates a fresh [Recognizer] and [SpeechService], starts listening, and changes the state
+     * to [Listening].
      */
     private fun startListening(
-        speechService: SpeechService,
+        model: Model,
         eventListener: (InputEvent) -> Unit,
     ) {
-        _state.value = Listening(speechService, eventListener)
-        speechService.startListening(VoskListener(this, eventListener, silencesBeforeStop.value, speechService))
+        synchronized(audioLifecycleLock) {
+            var recognizer: Recognizer? = null
+            var speechService: SpeechService? = null
+            try {
+                recognizer = Recognizer(model, SAMPLE_RATE).apply {
+                    setMaxAlternatives(ALTERNATIVE_COUNT)
+                }
+                speechService = SpeechService(recognizer, SAMPLE_RATE)
+                val listeningState = Listening(model, recognizer, speechService, eventListener)
+                setState(listeningState)
+                val started = speechService.startListening(
+                    VoskListener(this, eventListener, silencesBeforeStop.value, speechService)
+                )
+                if (!started) {
+                    throw IOException("Vosk SpeechService failed to start listening")
+                }
+                Log.d(TAG, "Vosk SpeechService started listening")
+            } catch (e: IOException) {
+                Log.e(TAG, "Can't start Vosk SpeechService", e)
+                try {
+                    speechService?.stop()
+                    speechService?.shutdown()
+                } catch (_: Throwable) {
+                }
+                try {
+                    recognizer?.close()
+                } catch (_: Throwable) {
+                }
+                if (_state.value != NotInitialized) {
+                    setState(Loaded(model))
+                }
+                eventListener(InputEvent.Error(e))
+            }
+        }
     }
 
     /**
-     * Stops the speech service from listening, and changes the state to [Loaded]. This is
-     * `internal` because it is used by [VoskListener].
+     * Stops and shuts down the [SpeechService] (releasing its `AudioRecord`), closes the
+     * [Recognizer], and only then changes the state back to [Loaded]. This is `internal` because
+     * it is used by [VoskListener].
      */
     internal fun stopListening(
         speechService: SpeechService,
         eventListener: (InputEvent) -> Unit,
         sendNoneEvent: Boolean,
     ) {
-        _state.value = Loaded(speechService)
-        speechService.stop()
-        if (sendNoneEvent) {
+        val currentState = _state.value
+        if (currentState !is Listening || currentState.speechService !== speechService) {
+            return
+        }
+
+        var stoppedByUs = false
+        synchronized(audioLifecycleLock) {
+            if (currentState.isStopping.compareAndSet(false, true)) {
+                stoppedByUs = true
+                try {
+                    speechService.stop()
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Error stopping SpeechService", e)
+                }
+                try {
+                    speechService.shutdown()
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Error shutting down SpeechService", e)
+                }
+                try {
+                    currentState.recognizer.close()
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Error closing Recognizer", e)
+                }
+                compareAndSetState(currentState, Loaded(currentState.model))
+                Log.d(TAG, "Vosk SpeechService stopped and released")
+            }
+        }
+
+        if (stoppedByUs && sendNoneEvent) {
             eventListener(InputEvent.None)
         }
     }

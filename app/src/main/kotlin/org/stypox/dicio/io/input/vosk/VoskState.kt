@@ -22,7 +22,10 @@ package org.stypox.dicio.io.input.vosk
 import org.stypox.dicio.io.input.InputEvent
 import org.stypox.dicio.io.input.SttState
 import org.stypox.dicio.ui.util.Progress
+import org.vosk.Model
+import org.vosk.Recognizer
 import org.vosk.android.SpeechService
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The internal state for [VoskInputDevice]. This is an enum with different fields depending on the
@@ -105,18 +108,22 @@ sealed interface VoskState {
     ) : VoskState
 
     /**
-     * The model, stored in [SpeechService], is ready in RAM, and can start listening at any time.
+     * The [Model] is ready in RAM, and can start listening at any time without holding an
+     * `AudioRecord` while idle.
      */
     data class Loaded(
-        internal val speechService: SpeechService
+        internal val model: Model
     ) : VoskState
 
     /**
-     * The model, stored in [SpeechService], is listening.
+     * The model is actively listening via [speechService].
      */
     data class Listening(
+        internal val model: Model,
+        internal val recognizer: Recognizer,
         internal val speechService: SpeechService,
         internal val eventListener: (InputEvent) -> Unit,
+        internal val isStopping: AtomicBoolean = AtomicBoolean(false),
     ) : VoskState
 
     /**
