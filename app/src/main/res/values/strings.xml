@@ -289,6 +289,7 @@
     <string name="skill_beeper_message_from_you">You</string>
     <string name="skill_beeper_message_speech">%1$s said: %2$s</string>
     <string name="skill_beeper_non_text_message">[%1$s message]</string>
+    <string name="skill_beeper_attachment_fallback">attachment</string>
     <string name="skill_beeper_choose_chat">I found %1$d matching chats. Which one do you mean?</string>
     <string name="skill_beeper_ask_message">What message would you like to send to %1$s?</string>
     <string name="skill_beeper_ask_message_protocol">What message would you like to send to %1$s on %2$s?</string>

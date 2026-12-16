@@ -487,7 +487,8 @@ private fun formatMessageText(ctx: SkillContext, message: BeeperMessage): String
     if (!message.textContent.isNullOrBlank()) {
         return message.textContent.trim()
     }
-    val typeLabel = message.type?.trim()?.lowercase()?.ifEmpty { null } ?: "attachment"
+    val typeLabel = message.type?.trim()?.lowercase()?.ifEmpty { null }
+        ?: ctx.getString(R.string.skill_beeper_attachment_fallback)
     return ctx.getString(R.string.skill_beeper_non_text_message, typeLabel)
 }
 
