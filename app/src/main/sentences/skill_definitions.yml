@@ -134,3 +134,26 @@ skills:
             type: string
           - id: target
             type: string
+
+  - id: beeper
+    specificity: high
+    sentences:
+      - id: read_unread
+        captures:
+          - id: protocol
+            type: string
+      - id: read_from
+        captures:
+          - id: who
+            type: string
+          - id: protocol
+            type: string
+      - id: send
+        captures:
+          - id: who
+            type: string
+          - id: message
+            type: string
+          - id: protocol
+            type: string
+      - id: cancel

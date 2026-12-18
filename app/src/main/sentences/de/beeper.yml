@@ -1,0 +1,32 @@
+read_unread:
+  - (lies|les<e?>|zeig<e?>|pr<ü|ue>f<e?>|<ü|ue>berpr<ü|ue>f<e?>|check<e?>|list<e?> mir?)? mein<e|en?>|die|den? ungelesen<e|en|er?>|neu<e|en|er?> beeper? nachricht<en?>|chat<s?>|mitteilung<en?> (auf|<ü|ue>ber|via|per|in|bei .protocol.)? vor|auf|an|vorlesen|lesen|anzeigen|zeigen|pr<ü|ue>fen|<ü|ue>berpr<ü|ue>fen|checken|auflisten?
+  - (lies|les<e?>|zeig<e?>|pr<ü|ue>f<e?>|<ü|ue>berpr<ü|ue>f<e?>|check<e?>|list<e?> mir?)? mein<e|en?>|die|den? ungelesen<e|en|er?>|neu<e|en|er?> .protocol. nachricht<en?>|chat<s?>|mitteilung<en?> vor|auf|an|vorlesen|lesen|anzeigen|zeigen|pr<ü|ue>fen|<ü|ue>berpr<ü|ue>fen|checken|auflisten?
+  - (hab<e?> ich)|(gibt es|s)|gibts noch? irgendwelche|ein<e|en?>? ungelesen<e|en|er?>|neu<e|en|er?> beeper? nachricht<en?>|chat<s?>|mitteilung<en?> (auf|<ü|ue>ber|via|per|in|bei .protocol.)?
+  - (hab<e?> ich)|(gibt es|s)|gibts noch? irgendwelche|ein<e|en?>? ungelesen<e|en|er?>|neu<e|en|er?> .protocol. nachricht<en?>|chat<s?>|mitteilung<en?>
+  - (lies|les<e?>|zeig<e?>|pr<ü|ue>f<e?>|<ü|ue>berpr<ü|ue>f<e?>|check<e?>|list<e?> mir?)? mein<e|en?>|die|den? beeper nachricht<en?>|chat<s?>|mitteilung<en?> (auf|<ü|ue>ber|via|per|in|bei .protocol.)? vor|auf|an|vorlesen|lesen|anzeigen|zeigen|pr<ü|ue>fen|<ü|ue>berpr<ü|ue>fen|checken|auflisten?
+  - (was sind|ist) mein<e|en?>|die|den? ungelesen<e|en|er?>|neu<e|en|er?> beeper? nachricht<en?>|chat<s?>|mitteilung<en?> (auf|<ü|ue>ber|via|per|in|bei .protocol.)?
+
+read_from:
+  - (lies|les<e?>|zeig<e?>|pr<ü|ue>f<e?>|<ü|ue>berpr<ü|ue>f<e?>|check<e?> mir?)? mein<e|en?>|die|den? letzt<e|en|er?>|neuest<e|en|er?>|neust<e|en|er?>|aktuell<e|en|er|ste|sten|ster?>|ungelesen<e|en|er?>|neu<e|en|er?>? beeper? nachricht<en?>|chat<s?>|mitteilung<en?> von|mit .who. (auf|<ü|ue>ber|via|per|in|bei .protocol.)? vor|an|vorlesen|lesen|anzeigen|zeigen|pr<ü|ue>fen|<ü|ue>berpr<ü|ue>fen|checken?
+  - (lies|les<e?>|zeig<e?>|pr<ü|ue>f<e?>|<ü|ue>berpr<ü|ue>f<e?>|check<e?> mir?)? mein<e|en?>|die|den? letzt<e|en|er?>|neuest<e|en|er?>|neust<e|en|er?>|aktuell<e|en|er|ste|sten|ster?>|ungelesen<e|en|er?>|neu<e|en|er?>? .protocol. nachricht<en?>|chat<s?>|mitteilung<en?> von|mit .who. vor|an|vorlesen|lesen|anzeigen|zeigen|pr<ü|ue>fen|<ü|ue>berpr<ü|ue>fen|checken?
+  - (hab<e?> ich)|(gibt es|s)|gibts noch? irgendwelche|ein<e|en?>? ungelesen<e|en|er?>|neu<e|en|er?>? beeper? nachricht<en?>|chat<s?>|mitteilung<en?> von .who. (auf|<ü|ue>ber|via|per|in|bei .protocol.)?
+  - was hat mir? .who. mir? ((auf|<ü|ue>ber|via|per|in|bei .protocol.) geschrieben|gesagt|geschickt|gesendet)|(geschrieben|gesagt|geschickt|gesendet (auf|<ü|ue>ber|via|per|in|bei .protocol.)?)
+  - hat mir? .who. mir? ((auf|<ü|ue>ber|via|per|in|bei .protocol.) geschrieben|geschickt|gesendet)|(geschrieben|geschickt|gesendet (auf|<ü|ue>ber|via|per|in|bei .protocol.)?)
+
+send:
+  - schick<e?>|send<e?>|schreib<e?> ein<e|en?>|die|den? beeper? nachricht|text|mitteilung an .who. (auf|<ü|ue>ber|via|per|in|bei .protocol.)? ((dass|text|inhalt|(mit dem|der? text|inhalt|nachricht)) .message.)?
+  - schick<e?>|send<e?>|schreib<e?> ein<e|en?>|die|den? .protocol. nachricht|text|mitteilung an .who. ((dass|text|inhalt|(mit dem|der? text|inhalt|nachricht)) .message.)?
+  - schick<e?>|send<e?>|schreib<e?> .who. (auf|<ü|ue>ber|via|per|in|bei .protocol.)? ein<e|en?>|die|den? beeper? nachricht|text|mitteilung (auf|<ü|ue>ber|via|per|in|bei .protocol.)? ((dass|text|inhalt|(mit dem|der? text|inhalt|nachricht)) .message.)?
+  - schick<e?>|send<e?>|schreib<e?> .who. ein<e|en?>|die|den? .protocol. nachricht|text|mitteilung ((dass|text|inhalt|(mit dem|der? text|inhalt|nachricht)) .message.)?
+  - schreib<e?> an? .who. (auf|<ü|ue>ber|via|per|in|bei .protocol.)? an? ((dass|text|inhalt|(mit dem|der? text|inhalt|nachricht)) .message.)?
+  - ein<e|en?>? beeper? nachricht|mitteilung an .who. (auf|<ü|ue>ber|via|per|in|bei .protocol.)? ((dass|text|inhalt|(mit dem|der? text|inhalt|nachricht)) .message.)? schicken|senden|schreiben?
+  - ein<e|en?>? .protocol. nachricht|mitteilung an .who. ((dass|text|inhalt|(mit dem|der? text|inhalt|nachricht)) .message.)? schicken|senden|schreiben?
+  - sag<e?> .who. (auf|<ü|ue>ber|via|per|in|bei .protocol.) dass .message.
+
+cancel:
+  - (das|es|senden|(das senden)|(die? nachricht|mitteilung))? abbrechen|abbruch|stopp<en?>|stop|beenden bitte?
+  - brich|brech<e?>|stopp<e?>|beend<e?> (das|es|(das senden)|(die? nachricht|mitteilung))? ab? bitte?
+  - vergiss es|das
+  - nein|nee|noe|nae|no|nope|(lass mal)|halt danke|bitte?
+  - kein<e|en|er|es|s?> (davon|(von denen))?
+  - niemand<en?>
