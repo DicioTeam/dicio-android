@@ -1,4 +1,5 @@
 notifications:
-  - les<e?>? mein<e?>? neue<n?>? Benachrichtigung<en?> (laut vor)?
-  - (was sind mein<e?>)|(was für) neue<n?>? Benachritigung<en?> ((hab<e?> ich bekommen?)|(bekam ich)?)?
-  - (((was sind)? mein<e?>)|(was sind die))? neuesten Benachritigung<en?>
+  - les<e?>? mein<e?>? (neue<n?>|neueste<n?>)? Benachrichtigung<en?> (laut? vor)?
+  - (was sind|ist mein<e?>)|(was sind|ist die)|(was für) (neue<n?>|neueste<n?>)? Benachrichtigung<en?> ((hab<e?> ich bekommen?)|(bekam ich)?)?
+  - wie lautet|lauten (mein<e?>|die)? (neue<n?>|neueste<n?>)? Benachrichtigung<en?>
+  - (kannst du (mein<e?>|die)?)? (neue<n?>|neueste<n?>)? Benachrichtigung<en?> vorlesen
