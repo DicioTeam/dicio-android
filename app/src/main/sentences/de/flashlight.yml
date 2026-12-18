@@ -1,0 +1,9 @@
+turn_on:
+  - (schalte|mach<e?>) die? Taschenlampe|Lampe|Licht an|ein
+  - aktiviere die? Taschenlampe|Lampe|Licht
+  - Taschenlampe|Lampe|Licht an|ein|einschalten
+
+turn_off:
+  - (schalte|mach<e?>) die? Taschenlampe|Lampe|Licht aus
+  - deaktiviere die? Taschenlampe|Lampe|Licht
+  - Taschenlampe|Lampe|Licht aus|ausschalten
