@@ -17,7 +17,7 @@ import org.dicio.skill.skill.Specificity
  */
 class BeeperChatChooserIndex internal constructor(
     private val chats: List<BeeperChat>,
-    private val onChatSelected: suspend (SkillContext, BeeperChat) -> SkillOutput,
+    private val onChatSelected: suspend (BeeperChat) -> SkillOutput,
 ) : Skill<Int>(BeeperInfo, Specificity.HIGH) {
 
     override fun score(ctx: SkillContext, input: String): Pair<Score, Int> {
@@ -35,7 +35,7 @@ class BeeperChatChooserIndex internal constructor(
 
     override suspend fun generateOutput(ctx: SkillContext, inputData: Int): SkillOutput {
         return if (inputData > 0 && inputData <= chats.size) {
-            onChatSelected(ctx, chats[inputData - 1])
+            onChatSelected(chats[inputData - 1])
         } else {
             BeeperOutput.ChatNotFound(null)
         }

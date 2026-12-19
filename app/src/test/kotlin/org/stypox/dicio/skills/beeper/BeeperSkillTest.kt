@@ -6,7 +6,6 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import kotlinx.coroutines.Dispatchers
 import org.dicio.numbers.ParserFormatter
 import org.dicio.skill.context.SkillContext
 import org.dicio.skill.context.SpeechOutputDevice
@@ -39,14 +38,14 @@ private class FakeBeeperRepository(
     var allContacts: List<BeeperContact> = emptyList(),
     var findChatsOverride: BeeperResult<List<RankedBeeperChat>>? = null,
     var messagesByRoom: Map<String, BeeperResult<List<BeeperMessage>>> = emptyMap(),
-    var sendResult: BeeperResult<String> = BeeperResult.Success("msg-123"),
+    var sendResult: BeeperResult<Unit> = BeeperResult.Success(Unit),
 ) : BeeperRepository {
 
     var lastUnreadProtocol: String? = null
     var lastMessagesOpenAtUnread: Boolean? = null
     val sentMessages = mutableListOf<Pair<String, String>>()
 
-    override fun getUnreadChats(protocol: String?, limit: Int): BeeperResult<List<BeeperChat>> {
+    override suspend fun getUnreadChats(protocol: String?): BeeperResult<List<BeeperChat>> {
         lastUnreadProtocol = protocol
         val result = unreadChatsResult
         if (result is BeeperResult.Success && protocol != null) {
@@ -57,7 +56,7 @@ private class FakeBeeperRepository(
         return result
     }
 
-    override fun findMatchingChats(
+    override suspend fun findMatchingChats(
         query: String,
     ): BeeperResult<List<RankedBeeperChat>> {
         findChatsOverride?.let { return it }
@@ -66,7 +65,7 @@ private class FakeBeeperRepository(
         )
     }
 
-    override fun getMessages(
+    override suspend fun getMessages(
         roomId: String,
         openAtUnread: Boolean,
         limit: Int,
@@ -75,7 +74,7 @@ private class FakeBeeperRepository(
         return messagesByRoom[roomId] ?: BeeperResult.Success(emptyList())
     }
 
-    override fun sendMessage(roomId: String, text: String): BeeperResult<String> {
+    override suspend fun sendMessage(roomId: String, text: String): BeeperResult<Unit> {
         sentMessages.add(roomId to text)
         return sendResult
     }
@@ -91,9 +90,7 @@ private fun makeChat(
     roomId = roomId,
     title = title,
     messagePreview = "Hey there",
-    senderEntityId = null,
     protocol = protocol,
-    isMuted = false,
     unreadCount = unreadCount,
     timestamp = timestamp,
     oneToOne = true,
@@ -108,7 +105,6 @@ private fun makeSkill(
         data = Sentences.Beeper[lang]!!,
         yesNoData = Sentences.UtilYesNo[lang]!!,
         repository = repo,
-        ioDispatcher = Dispatchers.Unconfined,
     )
 }
 
@@ -158,10 +154,10 @@ class BeeperSkillTest : StringSpec({
     "recognizes read unread messages and fetches all unread messages per chat" {
         val aliceChat = makeChat("!alice", "Alice", protocol = "whatsapp", unreadCount = 2)
         val bobChat = makeChat("!bob", "Bob", protocol = "signal", unreadCount = 1)
-        val aliceOldRead = BeeperMessage("!alice", "a0", "@a", 50L, false, false, "TEXT", "Already read", "Alice", isLastRead = true)
-        val aliceU1 = BeeperMessage("!alice", "a1", "@a", 100L, false, false, "TEXT", "First unread", "Alice")
-        val aliceU2 = BeeperMessage("!alice", "a2", "@a", 200L, false, false, "TEXT", "Second unread", "Alice")
-        val bobU1 = BeeperMessage("!bob", "b1", "@b", 300L, false, false, "TEXT", "Bob unread", "Bob")
+        val aliceOldRead = BeeperMessage(50L, false, false, "TEXT", "Already read", "Alice", isLastRead = true)
+        val aliceU1 = BeeperMessage(100L, false, false, "TEXT", "First unread", "Alice")
+        val aliceU2 = BeeperMessage(200L, false, false, "TEXT", "Second unread", "Alice")
+        val bobU1 = BeeperMessage(300L, false, false, "TEXT", "Bob unread", "Bob")
         val repo = FakeBeeperRepository(
             unreadChatsResult = BeeperResult.Success(listOf(aliceChat, bobChat)),
             messagesByRoom = mapOf(
@@ -193,8 +189,8 @@ class BeeperSkillTest : StringSpec({
 
     "read_from fetches messages chronologically and uses openAtUnread when unreadCount > 0" {
         val aliceChat = makeChat("!alice", "Alice", protocol = "whatsapp", unreadCount = 2)
-        val msgNew = BeeperMessage("!alice", "m2", "@a", 200L, false, false, "TEXT", "Second", "Alice")
-        val msgOld = BeeperMessage("!alice", "m1", "@a", 100L, false, false, "TEXT", "First", "Alice")
+        val msgNew = BeeperMessage(200L, false, false, "TEXT", "Second", "Alice")
+        val msgOld = BeeperMessage(100L, false, false, "TEXT", "First", "Alice")
         val repo = FakeBeeperRepository(
             allChats = listOf(aliceChat),
             messagesByRoom = mapOf("!alice" to BeeperResult.Success(listOf(msgNew, msgOld))),
@@ -213,7 +209,7 @@ class BeeperSkillTest : StringSpec({
 
     "recognizes German read_unread and read_from sentences separately" {
         val aliceChat = makeChat("!alice", "Alice", protocol = "whatsapp", unreadCount = 1)
-        val msg = BeeperMessage("!alice", "m1", "@a", 100L, false, false, "TEXT", "Hallo", "Alice")
+        val msg = BeeperMessage(100L, false, false, "TEXT", "Hallo", "Alice")
         val repo = FakeBeeperRepository(
             unreadChatsResult = BeeperResult.Success(listOf(aliceChat)),
             allChats = listOf(aliceChat),
@@ -243,7 +239,7 @@ class BeeperSkillTest : StringSpec({
     "read_from disambiguates same contact across networks via name and ordinal index" {
         val aliceWa = makeChat("!wa", "Alice", protocol = "whatsapp", timestamp = 200L)
         val aliceSig = makeChat("!sig", "Alice", protocol = "signal", timestamp = 100L)
-        val sigMsg = BeeperMessage("!sig", "m1", "@a", 500L, false, false, "TEXT", "From Signal", "Alice")
+        val sigMsg = BeeperMessage(500L, false, false, "TEXT", "From Signal", "Alice")
         val repo = FakeBeeperRepository(
             allChats = listOf(aliceWa, aliceSig),
             messagesByRoom = mapOf("!sig" to BeeperResult.Success(listOf(sigMsg))),
@@ -438,5 +434,46 @@ class BeeperSkillTest : StringSpec({
         )
         runSkill(makeSkill(deniedRepo), "read messages from alice").second
             .shouldBeInstanceOf<BeeperOutput.PermissionDenied>()
+    }
+
+    "BeeperChatChooserName uses word-bounded protocol matching and supports short names" {
+        val alexWa = makeChat("!wa", "Alex", protocol = "whatsapp", timestamp = 200L)
+        val alexX = makeChat("!x", "Alex", protocol = "twitter", timestamp = 100L)
+        val maxWa = makeChat("!maxwa", "Max", protocol = "whatsapp", timestamp = 50L)
+
+        val alexChooser = BeeperChatChooserName(
+            chats = listOf(alexWa, alexX, maxWa),
+            onChatSelected = { BeeperOutput.ChatMessages(it, emptyList()) },
+        )
+
+        // "Max" contains 'x' but must NOT match Twitter ("X"); it must match the short name "Max"
+        runSubSkill(alexChooser, "Max")
+            .shouldBeInstanceOf<BeeperOutput.ChatMessages>()
+            .chat shouldBe maxWa
+
+        // Explicit standalone "X" or "Alex on X" must match Twitter/X
+        runSubSkill(alexChooser, "Alex on X")
+            .shouldBeInstanceOf<BeeperOutput.ChatMessages>()
+            .chat shouldBe alexX
+
+        // "Whats App" (with space) must still match WhatsApp when unique among candidates
+        val twoAlexChooser = BeeperChatChooserName(
+            chats = listOf(alexWa, alexX),
+            onChatSelected = { BeeperOutput.ChatMessages(it, emptyList()) },
+        )
+        runSubSkill(twoAlexChooser, "Whats App")
+            .shouldBeInstanceOf<BeeperOutput.ChatMessages>()
+            .chat shouldBe alexWa
+
+        // Short 3-char name "Bob" must beat "Bob Work" on the same protocol
+        val bob = makeChat("!bob", "Bob", protocol = "whatsapp", timestamp = 100L)
+        val bobWork = makeChat("!bobwork", "Bob Work", protocol = "whatsapp", timestamp = 200L)
+        val bobChooser = BeeperChatChooserName(
+            chats = listOf(bobWork, bob),
+            onChatSelected = { BeeperOutput.ChatMessages(it, emptyList()) },
+        )
+        runSubSkill(bobChooser, "Bob")
+            .shouldBeInstanceOf<BeeperOutput.ChatMessages>()
+            .chat shouldBe bob
     }
 })

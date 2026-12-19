@@ -23,9 +23,7 @@ private fun sampleChat(
     roomId = roomId,
     title = title,
     messagePreview = "Preview",
-    senderEntityId = null,
     protocol = protocol,
-    isMuted = false,
     unreadCount = unreadCount,
     timestamp = timestamp,
     oneToOne = oneToOne,
@@ -59,6 +57,7 @@ class BeeperClientTest : StringSpec({
         formatProtocolDisplayName("androidsms") shouldBe "SMS"
         formatProtocolDisplayName("facebook") shouldBe "Messenger"
         formatProtocolDisplayName("signal") shouldBe "Signal"
+        formatProtocolDisplayName("SIGNAL") shouldBe "Signal"
         formatProtocolDisplayName("bluesky") shouldBe "Bluesky"
     }
 
@@ -68,11 +67,9 @@ class BeeperClientTest : StringSpec({
         val bobDm = sampleChat(roomId = "!bob:beeper", title = "Bob", oneToOne = true, timestamp = 300L)
 
         val selfContact = BeeperContact(
-            id = "@me",
             roomIds = listOf("!bob:beeper"),
             displayName = "Alice",
             contactDisplayName = null,
-            protocol = "whatsapp",
             itsMe = true,
         )
 
@@ -92,11 +89,9 @@ class BeeperClientTest : StringSpec({
     "rankMatchingChats matches chats via linked non-self contact display name" {
         val chat = sampleChat(roomId = "!room1:beeper", title = "+15551234567")
         val contact = BeeperContact(
-            id = "@c1",
             roomIds = listOf("!room1:beeper"),
             displayName = "Charlie",
             contactDisplayName = "Charlie Brown",
-            protocol = "whatsapp",
             itsMe = false,
         )
 
@@ -109,6 +104,27 @@ class BeeperClientTest : StringSpec({
         ranked shouldHaveSize 1
         ranked[0].chat shouldBe chat
         selectUnambiguousChat(ranked) shouldBe chat
+    }
+
+    "rankMatchingChats does not attach linked contact names to group chats" {
+        val aliceDm = sampleChat(roomId = "!dm:beeper", title = "Alice", oneToOne = true, timestamp = 100L)
+        val familyGroup = sampleChat(roomId = "!grp:beeper", title = "Family", oneToOne = false, timestamp = 200L)
+        val contact = BeeperContact(
+            roomIds = listOf("!dm:beeper", "!grp:beeper"),
+            displayName = "Alice",
+            contactDisplayName = "Alice",
+            itsMe = false,
+        )
+
+        val ranked = rankMatchingChats(
+            query = "Alice",
+            chats = listOf(familyGroup, aliceDm),
+            contacts = listOf(contact),
+        )
+
+        ranked shouldHaveSize 1
+        ranked[0].chat shouldBe aliceDm
+        selectUnambiguousChat(ranked) shouldBe aliceDm
     }
 
     "selectUnambiguousChat returns null when same contact exists on two networks" {
@@ -135,21 +151,21 @@ class BeeperClientTest : StringSpec({
     }
 
     "extractUnreadMessages slices strictly after last_read in chronological order" {
-        val m1 = BeeperMessage("!r", "1", "@a", 100L, isSentByMe = false, isDeleted = false, "TEXT", "Old read", "Alice", isLastRead = false)
-        val m2 = BeeperMessage("!r", "2", "@a", 200L, isSentByMe = false, isDeleted = false, "TEXT", "Last read", "Alice", isLastRead = true)
-        val m3 = BeeperMessage("!r", "3", "@a", 300L, isSentByMe = false, isDeleted = false, "TEXT", "Unread 1", "Alice", isLastRead = false)
-        val m4 = BeeperMessage("!r", "4", "@a", 400L, isSentByMe = false, isDeleted = true, "TEXT", "Deleted", "Alice", isLastRead = false)
-        val m5 = BeeperMessage("!r", "5", "@a", 500L, isSentByMe = false, isDeleted = false, "TEXT", "Unread 2", "Alice", isLastRead = false)
+        val m1 = BeeperMessage(100L, isSentByMe = false, isDeleted = false, "TEXT", "Old read", "Alice", isLastRead = false)
+        val m2 = BeeperMessage(200L, isSentByMe = false, isDeleted = false, "TEXT", "Last read", "Alice", isLastRead = true)
+        val m3 = BeeperMessage(300L, isSentByMe = false, isDeleted = false, "TEXT", "Unread 1", "Alice", isLastRead = false)
+        val m4 = BeeperMessage(400L, isSentByMe = false, isDeleted = true, "TEXT", "Deleted", "Alice", isLastRead = false)
+        val m5 = BeeperMessage(500L, isSentByMe = false, isDeleted = false, "TEXT", "Unread 2", "Alice", isLastRead = false)
 
         val unread = extractUnreadMessages(listOf(m5, m2, m4, m1, m3), unreadCount = 2)
         unread.map { it.textContent } shouldBe listOf("Unread 1", "Unread 2")
     }
 
     "extractUnreadMessages falls back to last unreadCount incoming messages when no last_read marker" {
-        val m1 = BeeperMessage("!r", "1", "@me", 100L, isSentByMe = true, isDeleted = false, "TEXT", "My msg", "Me")
-        val m2 = BeeperMessage("!r", "2", "@a", 200L, isSentByMe = false, isDeleted = false, "TEXT", "Unread 1", "Alice")
-        val m3 = BeeperMessage("!r", "3", "@a", 300L, isSentByMe = false, isDeleted = false, "TEXT", "Unread 2", "Alice")
-        val m4 = BeeperMessage("!r", "4", "@a", 400L, isSentByMe = false, isDeleted = false, "TEXT", "Unread 3", "Alice")
+        val m1 = BeeperMessage(100L, isSentByMe = true, isDeleted = false, "TEXT", "My msg", "Me")
+        val m2 = BeeperMessage(200L, isSentByMe = false, isDeleted = false, "TEXT", "Unread 1", "Alice")
+        val m3 = BeeperMessage(300L, isSentByMe = false, isDeleted = false, "TEXT", "Unread 2", "Alice")
+        val m4 = BeeperMessage(400L, isSentByMe = false, isDeleted = false, "TEXT", "Unread 3", "Alice")
 
         val unread = extractUnreadMessages(listOf(m4, m1, m3, m2), unreadCount = 3)
         unread.map { it.textContent } shouldBe listOf("Unread 1", "Unread 2", "Unread 3")

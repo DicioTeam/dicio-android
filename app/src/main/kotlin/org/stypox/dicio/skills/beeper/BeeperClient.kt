@@ -6,6 +6,10 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.util.Log
+import androidx.core.net.toUri
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.stypox.dicio.util.StringUtils
 import java.util.Locale
 
@@ -14,13 +18,14 @@ data class BeeperChat(
     val roomId: String,
     val title: String,
     val messagePreview: String,
-    val senderEntityId: String?,
     val protocol: String?,
-    val isMuted: Boolean,
     val unreadCount: Int,
     val timestamp: Long,
     val oneToOne: Boolean,
-)
+) {
+    val displayTitle: String
+        get() = title.ifBlank { roomId }
+}
 
 /**
  * A message row returned by Beeper's `/messages` endpoint.
@@ -29,9 +34,6 @@ data class BeeperChat(
  * between already-read and unread messages in the paging window.
  */
 data class BeeperMessage(
-    val roomId: String,
-    val originalId: String,
-    val senderContactId: String?,
     val timestamp: Long,
     val isSentByMe: Boolean,
     val isDeleted: Boolean,
@@ -48,11 +50,9 @@ data class BeeperMessage(
  * bridged accounts (which must be ignored during recipient matching).
  */
 data class BeeperContact(
-    val id: String,
     val roomIds: List<String>,
     val displayName: String?,
     val contactDisplayName: String?,
-    val protocol: String?,
     val itsMe: Boolean,
 )
 
@@ -79,13 +79,16 @@ sealed interface BeeperResult<out T> {
  * with an in-memory fake repository.
  */
 interface BeeperRepository {
-    fun getUnreadChats(protocol: String? = null, limit: Int = DEFAULT_CHATS_LIMIT): BeeperResult<List<BeeperChat>>
-    fun findMatchingChats(query: String): BeeperResult<List<RankedBeeperChat>>
-    fun getMessages(roomId: String, openAtUnread: Boolean = false, limit: Int = DEFAULT_MESSAGES_LIMIT): BeeperResult<List<BeeperMessage>>
-    fun sendMessage(roomId: String, text: String): BeeperResult<String>
+    suspend fun getUnreadChats(protocol: String? = null): BeeperResult<List<BeeperChat>>
+    suspend fun findMatchingChats(query: String): BeeperResult<List<RankedBeeperChat>>
+    suspend fun getMessages(
+        roomId: String,
+        openAtUnread: Boolean = false,
+        limit: Int = DEFAULT_MESSAGES_LIMIT,
+    ): BeeperResult<List<BeeperMessage>>
+    suspend fun sendMessage(roomId: String, text: String): BeeperResult<Unit>
 
     companion object {
-        const val DEFAULT_CHATS_LIMIT = 50
         const val DEFAULT_MESSAGES_LIMIT = 5
     }
 }
@@ -103,239 +106,190 @@ interface BeeperRepository {
  */
 class BeeperContentProviderClient(
     private val context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : BeeperRepository {
 
     private val contentResolver: ContentResolver
         get() = context.contentResolver
 
-    override fun getUnreadChats(protocol: String?, limit: Int): BeeperResult<List<BeeperChat>> {
-        if (!isProviderAvailable(context)) {
-            return BeeperResult.ProviderUnavailable
-        }
-        val uri = buildChatsUri(
-            limit = limit,
-            isUnread = true,
-            isArchived = false,
-            protocol = protocol,
-        )
-        return queryChats(uri)
-    }
-
-    override fun findMatchingChats(query: String): BeeperResult<List<RankedBeeperChat>> {
-        if (!isProviderAvailable(context)) {
-            return BeeperResult.ProviderUnavailable
-        }
-
-        val chatsResult = queryChats(
-            buildChatsUri(
-                limit = SEARCH_CHATS_LIMIT,
-                isArchived = false,
-            )
-        )
-        val chats = when (chatsResult) {
-            is BeeperResult.Success -> chatsResult.data
-            is BeeperResult.ProviderUnavailable -> return chatsResult
-            is BeeperResult.PermissionDenied -> return chatsResult
-            is BeeperResult.Error -> return chatsResult
-        }
-
-        // Combine recent chats with FTS5 contact search so we can also find:
-        // 1) chats titled with a phone number/handle whose contact displayName matches the query,
-        // 2) older chats outside the top SEARCH_CHATS_LIMIT recent rooms.
-        val contactsResult = queryContacts(
-            buildContactsUri(
-                query = query,
-                limit = SEARCH_CONTACTS_LIMIT,
-            )
-        )
-        val contacts = (contactsResult as? BeeperResult.Success)?.data ?: emptyList()
-
-        // Exclude self-contacts (`itsMe`) because they belong to every room the user is in.
-        val chatsByRoomId = chats.associateByTo(LinkedHashMap()) { it.roomId }
-        val missingRoomIds = contacts
-            .filter { !it.itsMe }
-            .flatMap { it.roomIds }
-            .filter { it.isNotBlank() && it !in chatsByRoomId }
-            .distinct()
-            .take(MAX_EXTRA_ROOMS_FETCH)
-
-        // Backfill chat metadata for rooms discovered only via /contacts.
-        if (missingRoomIds.isNotEmpty()) {
-            val extraChatsResult = queryChats(
+    override suspend fun getUnreadChats(protocol: String?): BeeperResult<List<BeeperChat>> =
+        withContext(ioDispatcher) {
+            queryChats(
                 buildChatsUri(
-                    limit = missingRoomIds.size,
-                    roomIds = missingRoomIds,
+                    limit = UNREAD_CHATS_LIMIT,
+                    isUnread = true,
+                    isArchived = false,
+                    protocol = protocol,
                 )
             )
-            if (extraChatsResult is BeeperResult.Success) {
-                for (chat in extraChatsResult.data) {
-                    chatsByRoomId.putIfAbsent(chat.roomId, chat)
-                }
-            }
         }
 
-        return BeeperResult.Success(
-            rankMatchingChats(
-                query = query,
-                chats = chatsByRoomId.values.toList(),
-                contacts = contacts,
+    override suspend fun findMatchingChats(query: String): BeeperResult<List<RankedBeeperChat>> =
+        withContext(ioDispatcher) {
+            val chatsResult = queryChats(
+                buildChatsUri(
+                    limit = SEARCH_CHATS_LIMIT,
+                    isArchived = false,
+                )
             )
-        )
-    }
+            val chats = when (chatsResult) {
+                is BeeperResult.Success -> chatsResult.data
+                is BeeperResult.ProviderUnavailable -> return@withContext chatsResult
+                is BeeperResult.PermissionDenied -> return@withContext chatsResult
+                is BeeperResult.Error -> return@withContext chatsResult
+            }
 
-    override fun getMessages(
+            // Combine recent chats with FTS5 contact search so we can also find:
+            // 1) chats titled with a phone number/handle whose contact displayName matches the query,
+            // 2) older chats outside the top SEARCH_CHATS_LIMIT recent rooms.
+            val contacts = queryContacts(buildContactsUri(query))
+
+            val chatsByRoomId = chats.associateByTo(LinkedHashMap()) { it.roomId }
+            val missingRoomIds = contacts
+                .flatMap { it.roomIds }
+                .filter { it.isNotBlank() && it !in chatsByRoomId }
+                .distinct()
+                .take(MAX_EXTRA_ROOMS_FETCH)
+
+            // Backfill chat metadata for non-archived rooms discovered only via /contacts.
+            if (missingRoomIds.isNotEmpty()) {
+                val extraChatsResult = queryChats(
+                    buildChatsUri(
+                        limit = missingRoomIds.size,
+                        isArchived = false,
+                        roomIds = missingRoomIds,
+                    )
+                )
+                if (extraChatsResult is BeeperResult.Success) {
+                    for (chat in extraChatsResult.data) {
+                        chatsByRoomId.putIfAbsent(chat.roomId, chat)
+                    }
+                }
+            }
+
+            BeeperResult.Success(
+                rankMatchingChats(
+                    query = query,
+                    chats = chatsByRoomId.values.toList(),
+                    contacts = contacts,
+                )
+            )
+        }
+
+    override suspend fun getMessages(
         roomId: String,
         openAtUnread: Boolean,
         limit: Int,
-    ): BeeperResult<List<BeeperMessage>> {
-        if (!isProviderAvailable(context)) {
-            return BeeperResult.ProviderUnavailable
-        }
-        val uri = buildMessagesUri(
-            roomId = roomId,
-            openAtUnread = openAtUnread,
-            limit = limit,
-        )
-        return try {
-            val cursor = contentResolver.query(uri, null, null, null, null)
-                ?: return BeeperResult.ProviderUnavailable
-            val messages = cursor.use { c ->
-                val result = ArrayList<BeeperMessage>()
-                while (c.moveToNext()) {
-                    val isDeleted = c.getBooleanOrDefault("isDeleted")
-                    val isLastRead = openAtUnread && c.getBooleanOrDefault("last_read")
-                    // Keep a deleted row only when it carries the `last_read` marker so
-                    // extractUnreadMessages() still knows where the unread slice begins.
-                    if (isDeleted && !isLastRead) continue
-                    result.add(
-                        BeeperMessage(
-                            roomId = c.getStringOrNull("roomId") ?: roomId,
-                            originalId = c.getStringOrNull("originalId") ?: "",
-                            senderContactId = c.getStringOrNull("senderContactId"),
-                            timestamp = c.getLongOrDefault("timestamp"),
-                            isSentByMe = c.getBooleanOrDefault("isSentByMe"),
-                            isDeleted = isDeleted,
-                            type = c.getStringOrNull("type"),
-                            textContent = c.getStringOrNull("text_content"),
-                            displayName = c.getStringOrNull("displayName"),
-                            isLastRead = isLastRead,
-                        )
-                    )
-                }
-                result
+    ): BeeperResult<List<BeeperMessage>> = withContext(ioDispatcher) {
+        queryCursor(
+            uri = buildMessagesUri(roomId = roomId, openAtUnread = openAtUnread, limit = limit),
+            label = "messages",
+        ) { c ->
+            val isDeleted = c.getBooleanOrDefault("isDeleted")
+            val isLastRead = openAtUnread && c.getBooleanOrDefault("last_read")
+            // Keep a deleted row only when it carries the `last_read` marker so
+            // extractUnreadMessages() still knows where the unread slice begins.
+            if (isDeleted && !isLastRead) {
+                null
+            } else {
+                BeeperMessage(
+                    timestamp = c.getLongOrDefault("timestamp"),
+                    isSentByMe = c.getBooleanOrDefault("isSentByMe"),
+                    isDeleted = isDeleted,
+                    type = c.getStringOrNull("type"),
+                    textContent = c.getStringOrNull("text_content"),
+                    displayName = c.getStringOrNull("displayName"),
+                    isLastRead = isLastRead,
+                )
             }
-            BeeperResult.Success(messages)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Permission denied while querying Beeper messages", e)
-            BeeperResult.PermissionDenied
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to query Beeper messages", e)
-            BeeperResult.Error("${e.javaClass.simpleName}: ${e.message ?: "unknown error"}")
         }
     }
 
-    override fun sendMessage(roomId: String, text: String): BeeperResult<String> {
-        if (!isProviderAvailable(context)) {
-            return BeeperResult.ProviderUnavailable
-        }
-        val uri = buildSendMessageUri(roomId = roomId, text = text)
-        Log.d(TAG, "Sending Beeper message: roomId=$roomId uri=$uri")
-        return try {
-            // Pass an empty ContentValues rather than null to avoid Android Binder NPE in
-            // ContentValues.writeToParcel() when invoking ContentResolver.insert().
-            val resultUri = contentResolver.insert(uri, ContentValues())
-            Log.d(TAG, "Beeper insert resultUri=$resultUri")
-            if (resultUri == null) {
-                Log.w(TAG, "Beeper insert returned null for roomId=$roomId uri=$uri")
-                return BeeperResult.Error("Beeper rejected the message (insert returned null)")
+    override suspend fun sendMessage(roomId: String, text: String): BeeperResult<Unit> =
+        withContext(ioDispatcher) {
+            val uri = buildSendMessageUri(roomId = roomId, text = text)
+            try {
+                // Pass an empty ContentValues rather than null to avoid Android Binder NPE in
+                // ContentValues.writeToParcel() when invoking ContentResolver.insert().
+                val resultUri = contentResolver.insert(uri, ContentValues())
+                if (resultUri == null) {
+                    if (!isProviderAvailable(context)) {
+                        return@withContext BeeperResult.ProviderUnavailable
+                    }
+                    Log.w(TAG, "Beeper insert returned null for roomId=$roomId")
+                    return@withContext BeeperResult.Error("Beeper rejected the message (insert returned null)")
+                }
+                BeeperResult.Success(Unit)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Permission denied while sending Beeper message", e)
+                BeeperResult.PermissionDenied
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to send Beeper message for roomId=$roomId", e)
+                BeeperResult.Error("${e.javaClass.simpleName}: ${e.message ?: "unknown error"}")
             }
-            // Beeper documents returning a URI with a `messageId` query param, but fall back
-            // gracefully if another URI shape is returned across Beeper versions.
-            val messageId = resultUri.getQueryParameter("messageId")
-                ?: resultUri.lastPathSegment
-                ?: resultUri.toString()
-            BeeperResult.Success(messageId)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Permission denied while sending Beeper message", e)
-            BeeperResult.PermissionDenied
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to send Beeper message for roomId=$roomId uri=$uri", e)
-            BeeperResult.Error("${e.javaClass.simpleName}: ${e.message ?: "unknown error"}")
         }
-    }
 
     private fun queryChats(uri: Uri): BeeperResult<List<BeeperChat>> {
-        return try {
-            val cursor = contentResolver.query(uri, null, null, null, null)
-                ?: return BeeperResult.ProviderUnavailable
-            val chats = cursor.use { c ->
-                val result = ArrayList<BeeperChat>()
-                while (c.moveToNext()) {
-                    val roomId = c.getStringOrNull("roomId") ?: continue
-                    result.add(
-                        BeeperChat(
-                            roomId = roomId,
-                            title = c.getStringOrNull("title")?.trim().orEmpty(),
-                            messagePreview = c.getStringOrNull("messagePreview")?.trim().orEmpty(),
-                            senderEntityId = c.getStringOrNull("senderEntityId"),
-                            protocol = c.getStringOrNull("protocol")?.trim()?.ifEmpty { null },
-                            isMuted = c.getBooleanOrDefault("isMuted"),
-                            unreadCount = c.getIntOrDefault("unreadCount"),
-                            timestamp = c.getLongOrDefault("timestamp"),
-                            oneToOne = c.getBooleanOrDefault("oneToOne"),
-                        )
-                    )
-                }
-                result
-            }
-            BeeperResult.Success(chats)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Permission denied while querying Beeper chats", e)
-            BeeperResult.PermissionDenied
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to query Beeper chats", e)
-            BeeperResult.Error("${e.javaClass.simpleName}: ${e.message ?: "unknown error"}")
+        return queryCursor(uri = uri, label = "chats") { c ->
+            val roomId = c.getStringOrNull("roomId") ?: return@queryCursor null
+            BeeperChat(
+                roomId = roomId,
+                title = c.getStringOrNull("title")?.trim().orEmpty(),
+                messagePreview = c.getStringOrNull("messagePreview")?.trim().orEmpty(),
+                protocol = c.getStringOrNull("protocol")?.trim()?.ifEmpty { null },
+                unreadCount = c.getIntOrDefault("unreadCount"),
+                timestamp = c.getLongOrDefault("timestamp"),
+                oneToOne = c.getBooleanOrDefault("oneToOne"),
+            )
         }
     }
 
-    private fun queryContacts(uri: Uri): BeeperResult<List<BeeperContact>> {
+    private fun queryContacts(uri: Uri): List<BeeperContact> {
+        val result = queryCursor(uri = uri, label = "contacts") { c ->
+            // Exclude self-contacts (`itsMe`) because they belong to every room the user is in.
+            if (c.getBooleanOrDefault("itsMe")) return@queryCursor null
+            val rawRoomIds = c.getStringOrNull("roomIds").orEmpty()
+            val roomIds = rawRoomIds.split(',')
+                .mapNotNull { it.trim().ifEmpty { null } }
+            BeeperContact(
+                roomIds = roomIds,
+                displayName = c.getStringOrNull("displayName")?.trim()?.ifEmpty { null },
+                contactDisplayName = c.getStringOrNull("contactDisplayName")?.trim()?.ifEmpty { null },
+                itsMe = false,
+            )
+        }
+        return (result as? BeeperResult.Success)?.data ?: emptyList()
+    }
+
+    private inline fun <T> queryCursor(
+        uri: Uri,
+        label: String,
+        parseRow: (Cursor) -> T?,
+    ): BeeperResult<List<T>> {
         return try {
             val cursor = contentResolver.query(uri, null, null, null, null)
                 ?: return BeeperResult.ProviderUnavailable
-            val contacts = cursor.use { c ->
-                val result = ArrayList<BeeperContact>()
+            val rows = cursor.use { c ->
+                val result = ArrayList<T>()
                 while (c.moveToNext()) {
-                    val id = c.getStringOrNull("id") ?: continue
-                    val rawRoomIds = c.getStringOrNull("roomIds").orEmpty()
-                    val roomIds = rawRoomIds.split(',')
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() }
-                    result.add(
-                        BeeperContact(
-                            id = id,
-                            roomIds = roomIds,
-                            displayName = c.getStringOrNull("displayName")?.trim()?.ifEmpty { null },
-                            contactDisplayName = c.getStringOrNull("contactDisplayName")?.trim()?.ifEmpty { null },
-                            protocol = c.getStringOrNull("protocol")?.trim()?.ifEmpty { null },
-                            itsMe = c.getBooleanOrDefault("itsMe"),
-                        )
-                    )
+                    parseRow(c)?.let { result.add(it) }
                 }
                 result
             }
-            BeeperResult.Success(contacts)
+            BeeperResult.Success(rows)
         } catch (e: SecurityException) {
-            Log.w(TAG, "Permission denied while querying Beeper contacts", e)
+            Log.w(TAG, "Permission denied while querying Beeper $label", e)
             BeeperResult.PermissionDenied
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to query Beeper contacts", e)
-            BeeperResult.Error(e.message)
+            Log.w(TAG, "Failed to query Beeper $label", e)
+            BeeperResult.Error("${e.javaClass.simpleName}: ${e.message ?: "unknown error"}")
         }
     }
 
     companion object {
         private const val TAG = "BeeperClient"
-        const val AUTHORITY = "com.beeper.api"
+        private const val AUTHORITY = "com.beeper.api"
+        private const val UNREAD_CHATS_LIMIT = 50
         private const val SEARCH_CHATS_LIMIT = 100
         private const val SEARCH_CONTACTS_LIMIT = 50
         private const val MAX_EXTRA_ROOMS_FETCH = 20
@@ -347,7 +301,7 @@ class BeeperContentProviderClient(
          * to contain both the `last_read` marker and all [unreadCount] unread messages.
          */
         fun computeUnreadFetchLimit(unreadCount: Int): Int {
-            return maxOf(DEFAULT_UNREAD_FETCH_LIMIT, unreadCount.coerceAtLeast(0) * 2 + 10)
+            return maxOf(DEFAULT_UNREAD_FETCH_LIMIT, (unreadCount.coerceAtLeast(0) * 2) + 10)
                 .coerceAtMost(MAX_UNREAD_FETCH_LIMIT)
         }
 
@@ -390,7 +344,7 @@ class BeeperContentProviderClient(
             return context.packageManager.resolveContentProvider(AUTHORITY, 0) != null
         }
 
-        internal fun buildChatsUri(
+        private fun buildChatsUri(
             limit: Int,
             isUnread: Boolean? = null,
             isArchived: Boolean? = null,
@@ -417,10 +371,10 @@ class BeeperContentProviderClient(
             return builder.build()
         }
 
-        internal fun buildMessagesUri(
+        private fun buildMessagesUri(
             roomId: String,
-            openAtUnread: Boolean = false,
-            limit: Int = BeeperRepository.DEFAULT_MESSAGES_LIMIT,
+            openAtUnread: Boolean,
+            limit: Int,
         ): Uri {
             val builder = Uri.Builder()
                 .scheme("content")
@@ -434,25 +388,22 @@ class BeeperContentProviderClient(
             return builder.build()
         }
 
-        internal fun buildContactsUri(
-            query: String,
-            limit: Int = SEARCH_CONTACTS_LIMIT,
-        ): Uri {
+        private fun buildContactsUri(query: String): Uri {
             return Uri.Builder()
                 .scheme("content")
                 .authority(AUTHORITY)
                 .appendPath("contacts")
                 .appendQueryParameter("query", query)
-                .appendQueryParameter("limit", limit.toString())
+                .appendQueryParameter("limit", SEARCH_CONTACTS_LIMIT.toString())
                 .build()
         }
 
-        internal fun buildSendMessageUri(roomId: String, text: String): Uri {
+        private fun buildSendMessageUri(roomId: String, text: String): Uri {
             // Keep ':' unencoded in roomId (e.g. "!room:beeper.local") to match Beeper's documented
             // insert URI format while still percent-encoding query delimiters and message text.
             val encodedRoomId = Uri.encode(roomId, ":")
             val encodedText = Uri.encode(text)
-            return Uri.parse("content://$AUTHORITY/messages?roomId=$encodedRoomId&text=$encodedText")
+            return "content://$AUTHORITY/messages?roomId=$encodedRoomId&text=$encodedText".toUri()
         }
 
         /**
@@ -470,40 +421,27 @@ class BeeperContentProviderClient(
             return when (cleaned) {
                 "whatsapp", "wa" -> "whatsapp"
                 "telegram", "tg" -> "telegram"
-                "signal" -> "signal"
                 "instagram", "insta", "ig" -> "instagram"
                 "facebook", "messenger", "fbmessenger", "facebookmessenger" -> "facebook"
-                "discord" -> "discord"
-                "slack" -> "slack"
-                "imessage" -> "imessage"
                 "sms", "androidsms", "googlemessages", "texts" -> "androidsms"
-                "linkedin" -> "linkedin"
                 "twitter", "x" -> "twitter"
                 "googlechat", "gchat" -> "googlechat"
-                "matrix" -> "matrix"
                 else -> cleaned
             }
         }
 
         /** Formats an internal Beeper protocol id (e.g. `"androidsms"`) for UI and TTS output. */
         fun formatProtocolDisplayName(protocol: String?): String? {
-            val trimmed = protocol?.trim()?.ifEmpty { null } ?: return null
-            return when (trimmed.lowercase(Locale.ROOT)) {
+            val lowered = protocol?.trim()?.ifEmpty { null }?.lowercase(Locale.ROOT) ?: return null
+            return when (lowered) {
                 "whatsapp" -> "WhatsApp"
-                "telegram" -> "Telegram"
-                "signal" -> "Signal"
-                "instagram" -> "Instagram"
                 "facebook", "meta" -> "Messenger"
-                "discord" -> "Discord"
-                "slack" -> "Slack"
                 "imessage" -> "iMessage"
                 "androidsms", "sms" -> "SMS"
                 "linkedin" -> "LinkedIn"
                 "twitter" -> "X"
                 "googlechat" -> "Google Chat"
-                "matrix" -> "Matrix"
-                "beeper" -> "Beeper"
-                else -> trimmed.replaceFirstChar { it.titlecase(Locale.ROOT) }
+                else -> lowered.replaceFirstChar { it.titlecase(Locale.ROOT) }
             }
         }
 
@@ -538,7 +476,11 @@ class BeeperContentProviderClient(
                 if (chat.title.isNotBlank()) {
                     candidateNames.add(chat.title)
                 }
-                contactNamesByRoom[chat.roomId]?.let { candidateNames.addAll(it) }
+                // Only attach contact names to 1:1 DMs; otherwise a contact's name would attach to
+                // every group chat they participate in and tie with their 1:1 DM.
+                if (chat.oneToOne) {
+                    contactNamesByRoom[chat.roomId]?.let { candidateNames.addAll(it) }
+                }
                 if (candidateNames.isEmpty()) continue
 
                 val bestDistance = candidateNames.minOf { name ->

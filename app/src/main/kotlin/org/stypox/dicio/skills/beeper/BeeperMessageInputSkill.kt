@@ -1,7 +1,5 @@
 package org.stypox.dicio.skills.beeper
 
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import org.dicio.skill.context.SkillContext
 import org.dicio.skill.skill.AlwaysBestScore
 import org.dicio.skill.skill.AlwaysWorstScore
@@ -23,7 +21,6 @@ class BeeperMessageInputSkill internal constructor(
     private val chat: BeeperChat,
     private val yesNoData: StandardRecognizerData<Sentences.UtilYesNo>,
     private val repository: BeeperRepository,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : Skill<String>(BeeperInfo, Specificity.LOW) {
 
     override fun score(ctx: SkillContext, input: String): Pair<Score, String> {
@@ -41,7 +38,6 @@ class BeeperMessageInputSkill internal constructor(
             message = inputData,
             yesNoData = yesNoData,
             repository = repository,
-            ioDispatcher = ioDispatcher,
         )
     }
 }

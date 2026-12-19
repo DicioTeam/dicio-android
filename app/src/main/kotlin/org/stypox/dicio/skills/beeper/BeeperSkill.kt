@@ -1,8 +1,5 @@
 package org.stypox.dicio.skills.beeper
 
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.dicio.skill.context.SkillContext
 import org.dicio.skill.skill.SkillInfo
 import org.dicio.skill.skill.SkillOutput
@@ -19,15 +16,12 @@ import org.stypox.dicio.sentences.Sentences.Beeper
  * - [Beeper.ReadFrom]: reads unread or recent messages from a specific contact/chat by name.
  * - [Beeper.Send]: sends a text message after optional chat disambiguation, message dictation,
  *   and explicit Yes/No confirmation.
- *
- * [ioDispatcher] is injectable so unit tests can run deterministically on an unconfined dispatcher.
  */
 class BeeperSkill(
     correspondingSkillInfo: SkillInfo,
     data: StandardRecognizerData<Beeper>,
     private val yesNoData: StandardRecognizerData<Sentences.UtilYesNo>,
     private val repository: BeeperRepository,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : StandardRecognizerSkill<Beeper>(correspondingSkillInfo, data) {
 
     override suspend fun generateOutput(ctx: SkillContext, inputData: Beeper): SkillOutput {
@@ -45,16 +39,9 @@ class BeeperSkill(
     private suspend fun handleReadUnread(rawProtocol: String?): SkillOutput {
         val protocol = BeeperContentProviderClient.normalizeProtocol(rawProtocol)
         val protocolDisplay = BeeperContentProviderClient.formatProtocolDisplayName(protocol)
-        val unreadChats = when (val result = withContext(ioDispatcher) { repository.getUnreadChats(protocol) }) {
-            is BeeperResult.Success -> result.data
-            is BeeperResult.ProviderUnavailable -> return BeeperOutput.Unavailable
-            is BeeperResult.PermissionDenied -> return BeeperOutput.PermissionDenied
-            is BeeperResult.Error -> return BeeperOutput.Error(result.message)
-        }
-
-        val chatsWithMessages = unreadChats.map { chat ->
-            val fetchLimit = BeeperContentProviderClient.computeUnreadFetchLimit(chat.unreadCount)
-            val messagesResult = withContext(ioDispatcher) {
+        return repository.getUnreadChats(protocol).mapResult { unreadChats ->
+            val chatsWithMessages = unreadChats.map { chat ->
+                val fetchLimit = BeeperContentProviderClient.computeUnreadFetchLimit(chat.unreadCount)
                 val primary = repository.getMessages(
                     roomId = chat.roomId,
                     openAtUnread = true,
@@ -62,7 +49,7 @@ class BeeperSkill(
                 )
                 // Some chats (e.g. manually marked unread without a last_read marker) can return
                 // an empty window for openAtUnread=true; fall back to fetching the latest messages.
-                if (primary is BeeperResult.Success && primary.data.isEmpty()) {
+                val messagesResult = if (primary is BeeperResult.Success && primary.data.isEmpty()) {
                     repository.getMessages(
                         roomId = chat.roomId,
                         openAtUnread = false,
@@ -71,21 +58,21 @@ class BeeperSkill(
                 } else {
                     primary
                 }
+                val unreadMessages = when (messagesResult) {
+                    is BeeperResult.Success -> BeeperContentProviderClient.extractUnreadMessages(
+                        messages = messagesResult.data,
+                        unreadCount = chat.unreadCount,
+                    )
+                    else -> emptyList()
+                }
+                UnreadChatWithMessages(chat = chat, messages = unreadMessages)
             }
-            val unreadMessages = when (messagesResult) {
-                is BeeperResult.Success -> BeeperContentProviderClient.extractUnreadMessages(
-                    messages = messagesResult.data,
-                    unreadCount = chat.unreadCount,
-                )
-                else -> emptyList()
-            }
-            UnreadChatWithMessages(chat = chat, messages = unreadMessages)
-        }
 
-        return BeeperOutput.UnreadChats(
-            chats = chatsWithMessages,
-            protocolDisplayName = protocolDisplay,
-        )
+            BeeperOutput.UnreadChats(
+                chats = chatsWithMessages,
+                protocolDisplayName = protocolDisplay,
+            )
+        }
     }
 
     /**
@@ -93,33 +80,9 @@ class BeeperSkill(
      * or prompts the user to disambiguate via [BeeperOutput.ChooseChat].
      */
     private suspend fun handleReadFrom(rawWho: String?): SkillOutput {
-        val who = rawWho?.trim().orEmpty()
-        if (who.isEmpty()) {
-            return BeeperOutput.ChatNotFound(null)
+        return resolveChat(rawWho = rawWho, allowCancel = false) { chat ->
+            loadMessagesOutput(chat)
         }
-        val ranked = when (val result = withContext(ioDispatcher) {
-            repository.findMatchingChats(who)
-        }) {
-            is BeeperResult.Success -> result.data
-            is BeeperResult.ProviderUnavailable -> return BeeperOutput.Unavailable
-            is BeeperResult.PermissionDenied -> return BeeperOutput.PermissionDenied
-            is BeeperResult.Error -> return BeeperOutput.Error(result.message)
-        }
-
-        if (ranked.isEmpty()) {
-            return BeeperOutput.ChatNotFound(who)
-        }
-
-        val unambiguous = BeeperContentProviderClient.selectUnambiguousChat(ranked)
-        if (unambiguous != null) {
-            return loadMessagesOutput(unambiguous)
-        }
-
-        val candidates = ranked.take(MAX_CHAT_CHOICES).map { it.chat }
-        return BeeperOutput.ChooseChat(
-            chats = candidates,
-            onChatSelected = { _, selectedChat -> loadMessagesOutput(selectedChat) },
-        )
     }
 
     /**
@@ -130,41 +93,50 @@ class BeeperSkill(
         rawWho: String?,
         rawMessage: String?,
     ): SkillOutput {
+        val message = rawMessage?.trim()?.ifEmpty { null }
+        return resolveChat(rawWho = rawWho, allowCancel = true) { chat ->
+            buildSendFollowUp(chat, message)
+        }
+    }
+
+    /**
+     * Resolves a spoken recipient/chat name to either a single unambiguous [BeeperChat] (invoking
+     * [onResolved]) or a [BeeperOutput.ChooseChat] disambiguation prompt.
+     */
+    private suspend fun resolveChat(
+        rawWho: String?,
+        allowCancel: Boolean,
+        onResolved: suspend (BeeperChat) -> SkillOutput,
+    ): SkillOutput {
         val who = rawWho?.trim().orEmpty()
         if (who.isEmpty()) {
             return BeeperOutput.ChatNotFound(null)
         }
-        val message = rawMessage?.trim()?.ifEmpty { null }
-        val ranked = when (val result = withContext(ioDispatcher) {
-            repository.findMatchingChats(who)
-        }) {
-            is BeeperResult.Success -> result.data
-            is BeeperResult.ProviderUnavailable -> return BeeperOutput.Unavailable
-            is BeeperResult.PermissionDenied -> return BeeperOutput.PermissionDenied
-            is BeeperResult.Error -> return BeeperOutput.Error(result.message)
+        return repository.findMatchingChats(who).mapResult { ranked ->
+            if (ranked.isEmpty()) {
+                return@mapResult BeeperOutput.ChatNotFound(who)
+            }
+            val unambiguous = BeeperContentProviderClient.selectUnambiguousChat(ranked)
+            if (unambiguous != null) {
+                return@mapResult onResolved(unambiguous)
+            }
+            val candidates = ranked.take(MAX_CHAT_CHOICES).map { it.chat }
+            BeeperOutput.ChooseChat(
+                chats = candidates,
+                onChatSelected = onResolved,
+                yesNoData = if (allowCancel) yesNoData else null,
+                onCancel = if (allowCancel) {
+                    {
+                        BeeperOutput.SendResult(
+                            chat = null,
+                            status = BeeperOutput.SendStatus.CANCELLED,
+                        )
+                    }
+                } else {
+                    null
+                },
+            )
         }
-
-        if (ranked.isEmpty()) {
-            return BeeperOutput.ChatNotFound(who)
-        }
-
-        val unambiguous = BeeperContentProviderClient.selectUnambiguousChat(ranked)
-        if (unambiguous != null) {
-            return buildSendFollowUp(unambiguous, message)
-        }
-
-        val candidates = ranked.take(MAX_CHAT_CHOICES).map { it.chat }
-        return BeeperOutput.ChooseChat(
-            chats = candidates,
-            onChatSelected = { _, selectedChat -> buildSendFollowUp(selectedChat, message) },
-            yesNoData = yesNoData,
-            onCancel = {
-                BeeperOutput.SendResult(
-                    chat = null,
-                    status = BeeperOutput.SendStatus.CANCELLED,
-                )
-            },
-        )
     }
 
     /**
@@ -178,33 +150,23 @@ class BeeperSkill(
         } else {
             BeeperRepository.DEFAULT_MESSAGES_LIMIT
         }
-        val result = withContext(ioDispatcher) {
-            repository.getMessages(
-                roomId = chat.roomId,
-                openAtUnread = hasUnread,
-                limit = fetchLimit,
-            )
-        }
-        return when (result) {
-            is BeeperResult.Success -> {
-                val messages = if (hasUnread) {
-                    BeeperContentProviderClient.extractUnreadMessages(
-                        messages = result.data,
-                        unreadCount = chat.unreadCount,
-                    ).ifEmpty {
-                        result.data.filter { !it.isDeleted }.sortedBy { it.timestamp }
-                    }
-                } else {
-                    result.data.filter { !it.isDeleted }.sortedBy { it.timestamp }
-                }
-                BeeperOutput.ChatMessages(
-                    chat = chat,
-                    messages = messages,
+        return repository.getMessages(
+            roomId = chat.roomId,
+            openAtUnread = hasUnread,
+            limit = fetchLimit,
+        ).mapResult { data ->
+            val messages = if (hasUnread) {
+                BeeperContentProviderClient.extractUnreadMessages(
+                    messages = data,
+                    unreadCount = chat.unreadCount,
                 )
+            } else {
+                data.filter { !it.isDeleted }.sortedBy { it.timestamp }
             }
-            is BeeperResult.ProviderUnavailable -> BeeperOutput.Unavailable
-            is BeeperResult.PermissionDenied -> BeeperOutput.PermissionDenied
-            is BeeperResult.Error -> BeeperOutput.Error(result.message)
+            BeeperOutput.ChatMessages(
+                chat = chat,
+                messages = messages,
+            )
         }
     }
 
@@ -218,7 +180,6 @@ class BeeperSkill(
                 chat = chat,
                 yesNoData = yesNoData,
                 repository = repository,
-                ioDispatcher = ioDispatcher,
             )
         } else {
             BeeperOutput.ConfirmSend(
@@ -226,8 +187,16 @@ class BeeperSkill(
                 message = message,
                 yesNoData = yesNoData,
                 repository = repository,
-                ioDispatcher = ioDispatcher,
             )
+        }
+    }
+
+    private inline fun <T> BeeperResult<T>.mapResult(onSuccess: (T) -> SkillOutput): SkillOutput {
+        return when (this) {
+            is BeeperResult.Success -> onSuccess(data)
+            is BeeperResult.ProviderUnavailable -> BeeperOutput.Unavailable
+            is BeeperResult.PermissionDenied -> BeeperOutput.PermissionDenied
+            is BeeperResult.Error -> BeeperOutput.Error(message)
         }
     }
 

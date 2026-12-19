@@ -9,4 +9,3 @@ read_from:
 send:
   - schreibe eine beeper? nachricht an .who. (mit dem inhalt .message.)?
   - schreibe .who. eine Nachricht (mit dem inhalt .message.)?
-  - schreibe .who. das .message.

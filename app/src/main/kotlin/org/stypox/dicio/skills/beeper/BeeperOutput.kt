@@ -16,9 +16,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.dicio.skill.context.SkillContext
 import org.dicio.skill.skill.AlwaysWorstScore
 import org.dicio.skill.skill.InteractionPlan
@@ -129,7 +126,7 @@ sealed interface BeeperOutput : SkillOutput {
 
             val spokenChats = chats.joinToString(" ") { entry ->
                 val chat = entry.chat
-                val title = chat.title.ifBlank { chat.roomId }
+                val title = chat.displayTitle
                 val protocol = BeeperContentProviderClient.formatProtocolDisplayName(chat.protocol)
 
                 if (entry.messages.isNotEmpty()) {
@@ -208,7 +205,7 @@ sealed interface BeeperOutput : SkillOutput {
         val messages: List<BeeperMessage>,
     ) : BeeperOutput {
         override fun getSpeechOutput(ctx: SkillContext): String {
-            val chatTitle = chat.title.ifBlank { chat.roomId }
+            val chatTitle = chat.displayTitle
             if (messages.isEmpty()) {
                 return ctx.getString(R.string.skill_beeper_no_messages, chatTitle)
             }
@@ -222,7 +219,7 @@ sealed interface BeeperOutput : SkillOutput {
 
         @Composable
         override fun GraphicalOutput(ctx: SkillContext) {
-            val chatTitle = chat.title.ifBlank { chat.roomId }
+            val chatTitle = chat.displayTitle
             if (messages.isEmpty()) {
                 Headline(text = getSpeechOutput(ctx))
             } else {
@@ -261,9 +258,9 @@ sealed interface BeeperOutput : SkillOutput {
      */
     class ChooseChat(
         val chats: List<BeeperChat>,
-        private val onChatSelected: suspend (SkillContext, BeeperChat) -> SkillOutput,
+        private val onChatSelected: suspend (BeeperChat) -> SkillOutput,
         private val yesNoData: StandardRecognizerData<Sentences.UtilYesNo>? = null,
-        private val onCancel: (suspend (SkillContext) -> SkillOutput)? = null,
+        private val onCancel: (() -> SkillOutput)? = null,
     ) : BeeperOutput {
         override fun getSpeechOutput(ctx: SkillContext): String =
             ctx.getString(R.string.skill_beeper_choose_chat, chats.size)
@@ -289,7 +286,7 @@ sealed interface BeeperOutput : SkillOutput {
                             ctx: SkillContext,
                             inputData: Unit,
                         ): SkillOutput {
-                            return onCancel(ctx)
+                            return onCancel()
                         }
                     }
                 )
@@ -308,7 +305,7 @@ sealed interface BeeperOutput : SkillOutput {
                     Text(
                         text = buildAnnotatedString {
                             withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                                append("${index + 1}. ${chat.title.ifBlank { chat.roomId }}")
+                                append("${index + 1}. ${chat.displayTitle}")
                             }
                             if (protocol != null) {
                                 append(StringUtils.DEFAULT_SEPARATOR)
@@ -339,10 +336,9 @@ sealed interface BeeperOutput : SkillOutput {
         val chat: BeeperChat,
         private val yesNoData: StandardRecognizerData<Sentences.UtilYesNo>,
         private val repository: BeeperRepository,
-        private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     ) : BeeperOutput, HeadlineSpeechSkillOutput {
         override fun getSpeechOutput(ctx: SkillContext): String {
-            val title = chat.title.ifBlank { chat.roomId }
+            val title = chat.displayTitle
             val protocol = BeeperContentProviderClient.formatProtocolDisplayName(chat.protocol)
             return if (protocol != null) {
                 ctx.getString(R.string.skill_beeper_ask_message_protocol, title, protocol)
@@ -354,7 +350,7 @@ sealed interface BeeperOutput : SkillOutput {
         override fun getInteractionPlan(ctx: SkillContext): InteractionPlan {
             return InteractionPlan.ReplaceSubInteraction(
                 reopenMicrophone = true,
-                nextSkills = listOf(BeeperMessageInputSkill(chat, yesNoData, repository, ioDispatcher)),
+                nextSkills = listOf(BeeperMessageInputSkill(chat, yesNoData, repository)),
             )
         }
     }
@@ -368,10 +364,9 @@ sealed interface BeeperOutput : SkillOutput {
         val message: String,
         private val yesNoData: StandardRecognizerData<Sentences.UtilYesNo>,
         private val repository: BeeperRepository,
-        private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    ) : BeeperOutput {
+    ) : BeeperOutput, HeadlineSpeechSkillOutput {
         override fun getSpeechOutput(ctx: SkillContext): String {
-            val title = chat.title.ifBlank { chat.roomId }
+            val title = chat.displayTitle
             val protocol = BeeperContentProviderClient.formatProtocolDisplayName(chat.protocol)
             return if (protocol != null) {
                 ctx.getString(R.string.skill_beeper_confirm_send_protocol, message, title, protocol)
@@ -389,9 +384,7 @@ sealed interface BeeperOutput : SkillOutput {
                     if (!inputData) {
                         return SendResult(chat, SendStatus.CANCELLED)
                     }
-                    return when (val sendResult = withContext(ioDispatcher) {
-                        repository.sendMessage(chat.roomId, message)
-                    }) {
+                    return when (val sendResult = repository.sendMessage(chat.roomId, message)) {
                         is BeeperResult.Success -> SendResult(chat, SendStatus.SENT)
                         is BeeperResult.ProviderUnavailable -> Unavailable
                         is BeeperResult.PermissionDenied -> PermissionDenied
@@ -404,18 +397,6 @@ sealed interface BeeperOutput : SkillOutput {
                 reopenMicrophone = true,
                 nextSkills = listOf(confirmYesNoSkill),
             )
-        }
-
-        @Composable
-        override fun GraphicalOutput(ctx: SkillContext) {
-            Column {
-                Headline(text = getSpeechOutput(ctx))
-                val protocol = BeeperContentProviderClient.formatProtocolDisplayName(chat.protocol)
-                if (protocol != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Body(text = "${chat.title.ifBlank { chat.roomId }}${StringUtils.DEFAULT_SEPARATOR}$protocol")
-                }
-            }
         }
     }
 
@@ -431,7 +412,7 @@ sealed interface BeeperOutput : SkillOutput {
         val detail: String? = null,
     ) : BeeperOutput {
         override fun getSpeechOutput(ctx: SkillContext): String {
-            val title = chat?.title?.ifBlank { chat.roomId }.orEmpty()
+            val title = chat?.displayTitle.orEmpty()
             return when (status) {
                 SendStatus.SENT -> ctx.getString(R.string.skill_beeper_sent, title)
                 SendStatus.FAILED -> ctx.getString(R.string.skill_beeper_send_failed, title)
@@ -488,7 +469,7 @@ private fun UnreadChatBox(
     entry: UnreadChatWithMessages,
 ) {
     val chat = entry.chat
-    val chatTitle = chat.title.ifBlank { chat.roomId }
+    val chatTitle = chat.displayTitle
     val protocol = BeeperContentProviderClient.formatProtocolDisplayName(chat.protocol)
     val badgeCount = if (entry.messages.isNotEmpty()) entry.messages.size else chat.unreadCount
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

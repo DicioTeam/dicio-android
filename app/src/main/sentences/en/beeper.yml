@@ -9,4 +9,3 @@ read_from:
 send:
   - send a? beeper? message|text to .who. (saying|that .message.)?
   - message|text .who. (saying|that .message.)?
-  - tell .who. that? .message.
