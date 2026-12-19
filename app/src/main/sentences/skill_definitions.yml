@@ -138,11 +138,13 @@ skills:
   - id: beeper
     specificity: high
     sentences:
-      - id: read
+      - id: read_unread
+        captures:
+          - id: protocol
+            type: string
+      - id: read_from
         captures:
           - id: who
-            type: string
-          - id: protocol
             type: string
       - id: send
         captures:

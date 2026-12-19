@@ -80,7 +80,7 @@ sealed interface BeeperResult<out T> {
  */
 interface BeeperRepository {
     fun getUnreadChats(protocol: String? = null, limit: Int = DEFAULT_CHATS_LIMIT): BeeperResult<List<BeeperChat>>
-    fun findMatchingChats(query: String, protocol: String? = null): BeeperResult<List<RankedBeeperChat>>
+    fun findMatchingChats(query: String): BeeperResult<List<RankedBeeperChat>>
     fun getMessages(roomId: String, openAtUnread: Boolean = false, limit: Int = DEFAULT_MESSAGES_LIMIT): BeeperResult<List<BeeperMessage>>
     fun sendMessage(roomId: String, text: String): BeeperResult<String>
 
@@ -121,7 +121,7 @@ class BeeperContentProviderClient(
         return queryChats(uri)
     }
 
-    override fun findMatchingChats(query: String, protocol: String?): BeeperResult<List<RankedBeeperChat>> {
+    override fun findMatchingChats(query: String): BeeperResult<List<RankedBeeperChat>> {
         if (!isProviderAvailable(context)) {
             return BeeperResult.ProviderUnavailable
         }
@@ -130,7 +130,6 @@ class BeeperContentProviderClient(
             buildChatsUri(
                 limit = SEARCH_CHATS_LIMIT,
                 isArchived = false,
-                protocol = protocol,
             )
         )
         val chats = when (chatsResult) {
@@ -146,7 +145,6 @@ class BeeperContentProviderClient(
         val contactsResult = queryContacts(
             buildContactsUri(
                 query = query,
-                protocol = protocol,
                 limit = SEARCH_CONTACTS_LIMIT,
             )
         )
@@ -167,7 +165,6 @@ class BeeperContentProviderClient(
                 buildChatsUri(
                     limit = missingRoomIds.size,
                     roomIds = missingRoomIds,
-                    protocol = protocol,
                 )
             )
             if (extraChatsResult is BeeperResult.Success) {
@@ -439,19 +436,15 @@ class BeeperContentProviderClient(
 
         internal fun buildContactsUri(
             query: String,
-            protocol: String? = null,
             limit: Int = SEARCH_CONTACTS_LIMIT,
         ): Uri {
-            val builder = Uri.Builder()
+            return Uri.Builder()
                 .scheme("content")
                 .authority(AUTHORITY)
                 .appendPath("contacts")
                 .appendQueryParameter("query", query)
                 .appendQueryParameter("limit", limit.toString())
-            if (!protocol.isNullOrBlank()) {
-                builder.appendQueryParameter("protocol", protocol)
-            }
-            return builder.build()
+                .build()
         }
 
         internal fun buildSendMessageUri(roomId: String, text: String): Uri {

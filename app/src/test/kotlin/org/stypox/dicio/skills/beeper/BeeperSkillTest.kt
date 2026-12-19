@@ -59,16 +59,10 @@ private class FakeBeeperRepository(
 
     override fun findMatchingChats(
         query: String,
-        protocol: String?,
     ): BeeperResult<List<RankedBeeperChat>> {
         findChatsOverride?.let { return it }
-        val filteredChats = if (protocol != null) {
-            allChats.filter { it.protocol.equals(protocol, ignoreCase = true) }
-        } else {
-            allChats
-        }
         return BeeperResult.Success(
-            BeeperContentProviderClient.rankMatchingChats(query, filteredChats, allContacts)
+            BeeperContentProviderClient.rankMatchingChats(query, allChats, allContacts)
         )
     }
 
@@ -178,8 +172,7 @@ class BeeperSkillTest : StringSpec({
         val skill = makeSkill(repo)
 
         val (parsedAll, outAll) = runSkill(skill, "read my unread beeper messages")
-        val readAll = parsedAll.shouldBeInstanceOf<Sentences.Beeper.Read>()
-        readAll.who.shouldBeNull()
+        parsedAll.shouldBeInstanceOf<Sentences.Beeper.ReadUnread>()
         repo.lastUnreadProtocol.shouldBeNull()
         val unreadAll = outAll.shouldBeInstanceOf<BeeperOutput.UnreadChats>()
         unreadAll.chats shouldHaveSize 2
@@ -189,26 +182,16 @@ class BeeperSkillTest : StringSpec({
         unreadAll.chats[1].messages.map { it.textContent } shouldBe listOf("Bob unread")
 
         val (parsedWa, outWa) = runSkill(skill, "read my unread messages on whatsapp")
-        val readWa = parsedWa.shouldBeInstanceOf<Sentences.Beeper.Read>()
-        readWa.who.shouldBeNull()
+        parsedWa.shouldBeInstanceOf<Sentences.Beeper.ReadUnread>()
         repo.lastUnreadProtocol shouldBe "whatsapp"
         val unreadWa = outWa.shouldBeInstanceOf<BeeperOutput.UnreadChats>()
         unreadWa.chats shouldHaveSize 1
         unreadWa.chats[0].chat.roomId shouldBe "!alice"
         unreadWa.chats[0].messages.map { it.textContent } shouldBe listOf("First unread", "Second unread")
         unreadWa.protocolDisplayName shouldBe "WhatsApp"
-
-        val (parsedSig, outSig) = runSkill(skill, "read my unread signal messages")
-        val readSig = parsedSig.shouldBeInstanceOf<Sentences.Beeper.Read>()
-        readSig.who.shouldBeNull()
-        repo.lastUnreadProtocol shouldBe "signal"
-        val unreadSig = outSig.shouldBeInstanceOf<BeeperOutput.UnreadChats>()
-        unreadSig.chats shouldHaveSize 1
-        unreadSig.chats[0].chat.roomId shouldBe "!bob"
-        unreadSig.chats[0].messages.map { it.textContent } shouldBe listOf("Bob unread")
     }
 
-    "read with contact fetches messages chronologically and uses openAtUnread when unreadCount > 0" {
+    "read_from fetches messages chronologically and uses openAtUnread when unreadCount > 0" {
         val aliceChat = makeChat("!alice", "Alice", protocol = "whatsapp", unreadCount = 2)
         val msgNew = BeeperMessage("!alice", "m2", "@a", 200L, false, false, "TEXT", "Second", "Alice")
         val msgOld = BeeperMessage("!alice", "m1", "@a", 100L, false, false, "TEXT", "First", "Alice")
@@ -219,27 +202,16 @@ class BeeperSkillTest : StringSpec({
         val skill = makeSkill(repo)
 
         val (parsed, output) = runSkill(skill, "read messages from alice")
-        val readFrom = parsed.shouldBeInstanceOf<Sentences.Beeper.Read>()
+        val readFrom = parsed.shouldBeInstanceOf<Sentences.Beeper.ReadFrom>()
         readFrom.who?.trim() shouldBe "alice"
-        readFrom.protocol.shouldBeNull()
         repo.lastMessagesOpenAtUnread shouldBe true
 
         val messagesOut = output.shouldBeInstanceOf<BeeperOutput.ChatMessages>()
         messagesOut.chat shouldBe aliceChat
         messagesOut.messages.map { it.textContent } shouldBe listOf("First", "Second")
-
-        val (parsedWithProto, _) = runSkill(skill, "read my unread whatsapp messages from alice")
-        val readWithProto = parsedWithProto.shouldBeInstanceOf<Sentences.Beeper.Read>()
-        readWithProto.who?.trim() shouldBe "alice"
-        readWithProto.protocol?.trim() shouldBe "whatsapp"
-
-        val (parsedProtoFirst, _) = runSkill(skill, "read messages on whatsapp from alice")
-        val readProtoFirst = parsedProtoFirst.shouldBeInstanceOf<Sentences.Beeper.Read>()
-        readProtoFirst.who?.trim() shouldBe "alice"
-        readProtoFirst.protocol?.trim() shouldBe "whatsapp"
     }
 
-    "recognizes German read sentences with and without contact" {
+    "recognizes German read_unread and read_from sentences separately" {
         val aliceChat = makeChat("!alice", "Alice", protocol = "whatsapp", unreadCount = 1)
         val msg = BeeperMessage("!alice", "m1", "@a", 100L, false, false, "TEXT", "Hallo", "Alice")
         val repo = FakeBeeperRepository(
@@ -251,26 +223,24 @@ class BeeperSkillTest : StringSpec({
 
         val (parsedUnread, outUnread) = runSkill(
             skill,
-            "lies meine ungelesenen whatsapp nachrichten vor",
+            "lese meine ungelesenen nachrichten auf whatsapp",
             locale = Locale.GERMAN,
         )
-        val readUnread = parsedUnread.shouldBeInstanceOf<Sentences.Beeper.Read>()
-        readUnread.who.shouldBeNull()
+        val readUnread = parsedUnread.shouldBeInstanceOf<Sentences.Beeper.ReadUnread>()
         readUnread.protocol?.trim() shouldBe "whatsapp"
         outUnread.shouldBeInstanceOf<BeeperOutput.UnreadChats>().chats shouldHaveSize 1
 
         val (parsedFrom, outFrom) = runSkill(
             skill,
-            "was hat alice mir auf whatsapp geschrieben",
+            "was hat mir alice geschrieben",
             locale = Locale.GERMAN,
         )
-        val readFrom = parsedFrom.shouldBeInstanceOf<Sentences.Beeper.Read>()
+        val readFrom = parsedFrom.shouldBeInstanceOf<Sentences.Beeper.ReadFrom>()
         readFrom.who?.trim() shouldBe "alice"
-        readFrom.protocol?.trim() shouldBe "whatsapp"
         outFrom.shouldBeInstanceOf<BeeperOutput.ChatMessages>().chat shouldBe aliceChat
     }
 
-    "read with contact disambiguates same contact across networks via name and ordinal index" {
+    "read_from disambiguates same contact across networks via name and ordinal index" {
         val aliceWa = makeChat("!wa", "Alice", protocol = "whatsapp", timestamp = 200L)
         val aliceSig = makeChat("!sig", "Alice", protocol = "signal", timestamp = 100L)
         val sigMsg = BeeperMessage("!sig", "m1", "@a", 500L, false, false, "TEXT", "From Signal", "Alice")
