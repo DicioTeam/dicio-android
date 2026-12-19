@@ -1,20 +1,20 @@
 read:
-  - (lese|checke|(was ist|sind) meine|die? ungelesenen|neuen|neuesten beeper? nachrichten (von .who.)? (auf .protocol.)?
+  - (lese|checke|(was ist|sind)) meine|die? ungelesenen|neuen|neuesten beeper? nachrichten (von .who.)? (auf .protocol.)?
   - (habe ich)|(gibt es) ungelesene|neue? beeper? nachrichten (von .who.)? (auf .protocol.)?
   - was hat mir .who. (auf .protocol.)? geschrieben|gesagt
   - hat mir .who. (auf .protocol.)? etwas geschrieben|gesagt
 
 send:
-  - send a? beeper? message|text to .who. (on|via|in .protocol.)? (saying|that .message.)?
-  - send a<n?>? .protocol. message|text to .who. (saying|that .message.)?
-  - message|text .who. (on|via|in .protocol.)? (saying|that .message.)?
-  - tell .who. (on|via|in .protocol.) that? .message.
+  - schreibe eine beeper? nachricht an .who. (auf .protocol.)? (mit dem inhalt .message.)?
+  - schreibe eine .protocol. nachricht an .who. (mit dem inhalt .message.)?
+  - schreibe .who. (auf .protocol.)? eine Nachricht (mit dem inhalt .message.)?
+  - schreibe .who. (auf .protocol.)? das .message.
 
 cancel:
-  - (senden|(das senden)|(die? nachricht))? abbrechen|stoppen|beenden
-  - stoppen|beenden es|das
+  - (senden|(das senden)|nachricht)? abbrechen|stoppen|beenden
+  - stoppe|beende es|das
   - abbruch|stop
   - vergiss es
-  - nein|ne|noe|(lass mal)|(halt stop?)
+  - nein|ne|noe|(lass mal)|halt
   - kein<e|en|er|s> davon|(von denen)
   - niemand<en?>

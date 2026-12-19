@@ -4,10 +4,10 @@ read:
   - what? did .who. send|write|message me? anything? (on|via|in .protocol.)?
 
 send:
-  - schreibe eine beeper? nachricht an .who. (auf .protocol)? (mit dem inhalt .message.)?
-  - schreibe eine .protocol. nachricht an .who. (mit dem inhalt .message.)?
-  - schreibe .who. (auf .protocol.)? eine Nachricht (mit dem inhalt .message.)?
-  - schreibe .who. (auf .protocol.)? das .message.
+  - send a? beeper? message|text to .who. (on|via|in .protocol.)? (saying|that .message.)?
+  - send a<n?>? .protocol. message|text to .who. (saying|that .message.)?
+  - message|text .who. (on|via|in .protocol.)? (saying|that .message.)?
+  - tell .who. (on|via|in .protocol.) that? .message.
 
 cancel:
   - cancel|abort|stop (sending (the|this? message)|it|this)?
