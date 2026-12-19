@@ -69,11 +69,18 @@ data class StandardScore(
         }
     }
 
+    val BOUNDARY_PUNCTUATION = setOf(
+        '.', ',', ';', ':', '?', '!',
+        '。', '，', '；', '：', '？', '！',
+    )
+
     inline fun <reified T> getCapturingGroup(userInput: String, name: String): T? {
         val result = exploreCapturingGroupsTree(capturingGroups, name) ?: return null
         return when (result) {
             is StringCapture if T::class == String::class ->
-                userInput.subSequence(result.start, result.end) as T
+                userInput.subSequence(result.start, result.end)
+                    .trim{it in BOUNDARY_PUNCTUATION}
+                    .ifEmpty{ null } as T?
 
             is ParsedDataCapture<*> if result.parsedData is T ->
                 result.parsedData
