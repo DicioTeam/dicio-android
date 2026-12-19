@@ -1,23 +1,16 @@
-read_unread:
-  - (read|check|show|list|get me?)? my|the? unread|new beeper? message<s?>|chat<s?> (on|via|in .protocol.)?
-  - (read|check|show|list|get me?)? my|the? unread|new .protocol. message<s?>|chat<s?>
-  - (do i have)|((are there) any?) unread|new beeper? message<s?>|chat<s?> (on|via|in .protocol.)?
-  - (read|check|show|list|get me?)? my|the? beeper message<s?>|chat<s?> (on|via|in .protocol.)?
-  - (what s|is|are)|whats my|the? unread|new beeper? message<s?>|chat<s?> (on|via|in .protocol.)?
-
-read_from:
-  - read|check|show|get me? my|the? latest|recent|last|unread|new? beeper? message<s?>|chat<s?> from|with .who. (on|via|in .protocol.)?
-  - (what did .who. say|send|write|message me? (on|via|in .protocol.)?)
+read:
+  - (read|check|(get me?)|(what is|are))? my|the? unread|new|latest|recent|last? beeper? message<s?>|chat<s?> (from|with .who.)? (on|in .protocol.)?
+  - (do i have)|(are there) any? unread|new? beeper? message<s?>|chat<s?> (from .who.)? (on|in .protocol.)?
+  - what? did .who. send|write|message me? anything? (on|via|in .protocol.)?
 
 send:
-  - send a|the? beeper? message|text to .who. (on|via|in .protocol.)? (saying|that .message.)?
-  - send a|the? .protocol. message|text to .who. (saying|that .message.)?
-  - message|text .who. (on|via|in .protocol.)? (saying|that .message.)?
-  - tell .who. (on|via|in .protocol.) that? .message.
+  - schreibe eine beeper? nachricht an .who. (auf .protocol)? (mit dem inhalt .message.)?
+  - schreibe eine .protocol. nachricht an .who. (mit dem inhalt .message.)?
+  - schreibe .who. (auf .protocol.)? eine Nachricht (mit dem inhalt .message.)?
+  - schreibe .who. (auf .protocol.)? das .message.
 
 cancel:
-  - cancel|abort|stop|quit (sending|(sending? the|this? message)|it|that)? please?
-  - (never mind)|nevermind|(forget it|that)
+  - cancel|abort|stop (sending (the|this? message)|it|this)?
+  - (never mind)|(forget it)
   - none|neither (of them|these|those)?
   - no|nope (thanks|(thank you))?
-  - dont|(don t)|(do not) (send (it|that|(the|this? message))?)?

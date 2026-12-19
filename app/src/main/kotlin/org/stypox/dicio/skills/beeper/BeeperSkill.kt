@@ -17,8 +17,9 @@ import org.stypox.dicio.sentences.Sentences.Beeper
  * Main entry-point skill for controlling Beeper via voice commands.
  *
  * Handles recognized sentence types defined in `sentences/en/beeper.yml`:
- * - [Beeper.ReadUnread]: lists and reads all unread messages (optionally filtered by network).
- * - [Beeper.ReadFrom]: reads unread or recent messages from a specific contact/chat.
+ * - [Beeper.Read]: reads unread messages across chats (optionally filtered by network) when no
+ *   contact is specified, or reads unread/recent messages from a specific contact/chat when `who`
+ *   is provided.
  * - [Beeper.Send]: sends a text message after optional chat disambiguation, message dictation,
  *   and explicit Yes/No confirmation.
  * - [Beeper.Cancel]: used during follow-up disambiguation ([BeeperOutput.ChooseChat]) to cancel
@@ -46,13 +47,25 @@ class BeeperSkill(
 
     override suspend fun generateOutput(ctx: SkillContext, inputData: Beeper): SkillOutput {
         return when (inputData) {
-            is Beeper.ReadUnread -> handleReadUnread(inputData.protocol)
-            is Beeper.ReadFrom -> handleReadFrom(inputData.who, inputData.protocol)
+            is Beeper.Read -> handleRead(inputData.who, inputData.protocol)
             is Beeper.Send -> handleSend(inputData.who, inputData.message, inputData.protocol)
             is Beeper.Cancel -> BeeperOutput.SendResult(
                 chat = null,
                 status = BeeperOutput.SendStatus.CANCELLED,
             )
+        }
+    }
+
+    /**
+     * Dispatches a read request: reads messages from a specific contact/chat when [rawWho] is
+     * provided, otherwise lists and reads all unread chats (optionally filtered by [rawProtocol]).
+     */
+    private suspend fun handleRead(rawWho: String?, rawProtocol: String?): SkillOutput {
+        val who = rawWho?.trim()?.ifEmpty { null }
+        return if (who != null) {
+            handleReadFrom(who, rawProtocol)
+        } else {
+            handleReadUnread(rawProtocol)
         }
     }
 
@@ -110,11 +123,7 @@ class BeeperSkill(
      * Resolves a target chat by name/protocol and either reads its messages immediately (when
      * unambiguous) or prompts the user to disambiguate via [BeeperOutput.ChooseChat].
      */
-    private suspend fun handleReadFrom(rawWho: String?, rawProtocol: String?): SkillOutput {
-        val who = rawWho?.trim().orEmpty()
-        if (who.isEmpty()) {
-            return BeeperOutput.ChatNotFound(null)
-        }
+    private suspend fun handleReadFrom(who: String, rawProtocol: String?): SkillOutput {
         val protocol = BeeperContentProviderClient.normalizeProtocol(rawProtocol)
         val ranked = when (val result = withContext(ioDispatcher) {
             repository.findMatchingChats(who, protocol)
