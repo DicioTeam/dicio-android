@@ -5,10 +5,9 @@ read:
   - hat mir .who. (auf .protocol.)? etwas geschrieben|gesagt
 
 send:
-  - schreibe eine beeper? nachricht an .who. (auf .protocol.)? (mit dem inhalt .message.)?
-  - schreibe eine .protocol. nachricht an .who. (mit dem inhalt .message.)?
-  - schreibe .who. (auf .protocol.)? eine Nachricht (mit dem inhalt .message.)?
-  - schreibe .who. (auf .protocol.)? das .message.
+  - schreibe eine beeper? nachricht an .who. (mit dem inhalt .message.)?
+  - schreibe .who. eine Nachricht (mit dem inhalt .message.)?
+  - schreibe .who. das .message.
 
 cancel:
   - (senden|(das senden)|nachricht)? abbrechen|stoppen|beenden

@@ -48,7 +48,7 @@ class BeeperSkill(
     override suspend fun generateOutput(ctx: SkillContext, inputData: Beeper): SkillOutput {
         return when (inputData) {
             is Beeper.Read -> handleRead(inputData.who, inputData.protocol)
-            is Beeper.Send -> handleSend(inputData.who, inputData.message, inputData.protocol)
+            is Beeper.Send -> handleSend(inputData.who, inputData.message)
             is Beeper.Cancel -> BeeperOutput.SendResult(
                 chat = null,
                 status = BeeperOutput.SendStatus.CANCELLED,
@@ -157,16 +157,14 @@ class BeeperSkill(
     private suspend fun handleSend(
         rawWho: String?,
         rawMessage: String?,
-        rawProtocol: String?,
     ): SkillOutput {
         val who = rawWho?.trim().orEmpty()
         if (who.isEmpty()) {
             return BeeperOutput.ChatNotFound(null)
         }
         val message = rawMessage?.trim()?.ifEmpty { null }
-        val protocol = BeeperContentProviderClient.normalizeProtocol(rawProtocol)
         val ranked = when (val result = withContext(ioDispatcher) {
-            repository.findMatchingChats(who, protocol)
+            repository.findMatchingChats(who)
         }) {
             is BeeperResult.Success -> result.data
             is BeeperResult.ProviderUnavailable -> return BeeperOutput.Unavailable

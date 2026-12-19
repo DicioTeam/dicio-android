@@ -307,10 +307,9 @@ class BeeperSkillTest : StringSpec({
         val repo = FakeBeeperRepository(allChats = listOf(bobChat))
         val skill = makeSkill(repo)
 
-        val (parsed, output) = runSkill(skill, "send a message to bob on telegram saying hello there")
+        val (parsed, output) = runSkill(skill, "send a message to bob saying hello there")
         val send = parsed.shouldBeInstanceOf<Sentences.Beeper.Send>()
         send.who?.trim() shouldBe "bob"
-        send.protocol?.trim() shouldBe "telegram"
         send.message?.trim() shouldBe "hello there"
 
         val confirm = output.shouldBeInstanceOf<BeeperOutput.ConfirmSend>()
