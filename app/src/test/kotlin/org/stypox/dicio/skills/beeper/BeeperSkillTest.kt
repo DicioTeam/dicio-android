@@ -341,19 +341,17 @@ class BeeperSkillTest : StringSpec({
         val choose = output.shouldBeInstanceOf<BeeperOutput.ChooseChat>()
         choose.chats shouldHaveSize 2
 
-        val plan = choose.getInteractionPlan(TestSkillContext("cancel"))
+        val plan = choose.getInteractionPlan(TestSkillContext("no"))
             .shouldBeInstanceOf<InteractionPlan.ReplaceSubInteraction>()
         plan.nextSkills shouldHaveSize 3
 
         for (phrase in listOf(
-            "cancel",
-            "cancel sending",
-            "cancel the message",
-            "never mind",
-            "none of them",
             "no",
             "stop",
-            "don't send it",
+            "don't",
+            "do not",
+            "quit",
+            "negative",
         )) {
             val cancelled = runFromBatch(plan.nextSkills, phrase)
                 .shouldBeInstanceOf<BeeperOutput.SendResult>()
@@ -391,15 +389,16 @@ class BeeperSkillTest : StringSpec({
             locale = Locale.GERMAN,
         )
         val choose = output.shouldBeInstanceOf<BeeperOutput.ChooseChat>()
-        val plan = choose.getInteractionPlan(TestSkillContext("abbrechen", locale = Locale.GERMAN))
+        val plan = choose.getInteractionPlan(TestSkillContext("nein", locale = Locale.GERMAN))
             .shouldBeInstanceOf<InteractionPlan.ReplaceSubInteraction>()
 
         for (phrase in listOf(
-            "abbrechen",
-            "senden abbrechen",
             "nein",
-            "keine",
-            "vergiss es",
+            "nein danke",
+            "lass mal",
+            "stop",
+            "halt",
+            "negativ",
         )) {
             val cancelled = runFromBatch(plan.nextSkills, phrase, locale = Locale.GERMAN)
                 .shouldBeInstanceOf<BeeperOutput.SendResult>()
@@ -414,20 +413,16 @@ class BeeperSkillTest : StringSpec({
         repo.sentMessages shouldHaveSize 0
     }
 
-    "cancel sentences do not trigger BeeperSkill at top level" {
+    "cancel phrases do not trigger BeeperSkill at top level" {
         val repo = FakeBeeperRepository()
         val enSkill = makeSkill(repo, lang = "en")
-        for (phrase in listOf("cancel", "no", "stop", "never mind")) {
-            val ctx = TestSkillContext(phrase)
-            val (score, _) = enSkill.score(ctx, phrase)
-            score.scoreIn01Range() shouldBe 0.0f
+        for (phrase in listOf("no", "stop", "don't", "quit")) {
+            runFromBatch(listOf(enSkill), phrase).shouldBeNull()
         }
 
         val deSkill = makeSkill(repo, lang = "de")
-        for (phrase in listOf("abbrechen", "nein", "stopp", "vergiss es")) {
-            val ctx = TestSkillContext(phrase, locale = Locale.GERMAN)
-            val (score, _) = deSkill.score(ctx, phrase)
-            score.scoreIn01Range() shouldBe 0.0f
+        for (phrase in listOf("nein", "stop", "halt", "lass mal")) {
+            runFromBatch(listOf(deSkill), phrase, locale = Locale.GERMAN).shouldBeNull()
         }
     }
 

@@ -4,8 +4,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.dicio.skill.context.SkillContext
-import org.dicio.skill.skill.AlwaysWorstScore
-import org.dicio.skill.skill.Score
 import org.dicio.skill.skill.SkillInfo
 import org.dicio.skill.skill.SkillOutput
 import org.dicio.skill.standard.StandardRecognizerData
@@ -21,38 +19,22 @@ import org.stypox.dicio.sentences.Sentences.Beeper
  * - [Beeper.ReadFrom]: reads unread or recent messages from a specific contact/chat by name.
  * - [Beeper.Send]: sends a text message after optional chat disambiguation, message dictation,
  *   and explicit Yes/No confirmation.
- * - [Beeper.Cancel]: used during follow-up disambiguation ([BeeperOutput.ChooseChat]) to cancel
- *   an ongoing send action; ignored at top level in [score].
  *
  * [ioDispatcher] is injectable so unit tests can run deterministically on an unconfined dispatcher.
  */
 class BeeperSkill(
     correspondingSkillInfo: SkillInfo,
-    private val data: StandardRecognizerData<Beeper>,
+    data: StandardRecognizerData<Beeper>,
     private val yesNoData: StandardRecognizerData<Sentences.UtilYesNo>,
     private val repository: BeeperRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : StandardRecognizerSkill<Beeper>(correspondingSkillInfo, data) {
-
-    override fun score(ctx: SkillContext, input: String): Pair<Score, Beeper> {
-        val (score, result) = super.score(ctx, input)
-        if (result is Beeper.Cancel) {
-            // Cancel sentences only apply during active sub-interactions (e.g. ChooseChat),
-            // never as a top-level entry point.
-            return Pair(AlwaysWorstScore, result)
-        }
-        return Pair(score, result)
-    }
 
     override suspend fun generateOutput(ctx: SkillContext, inputData: Beeper): SkillOutput {
         return when (inputData) {
             is Beeper.ReadUnread -> handleReadUnread(inputData.protocol)
             is Beeper.ReadFrom -> handleReadFrom(inputData.who)
             is Beeper.Send -> handleSend(inputData.who, inputData.message)
-            is Beeper.Cancel -> BeeperOutput.SendResult(
-                chat = null,
-                status = BeeperOutput.SendStatus.CANCELLED,
-            )
         }
     }
 
@@ -175,7 +157,6 @@ class BeeperSkill(
         return BeeperOutput.ChooseChat(
             chats = candidates,
             onChatSelected = { _, selectedChat -> buildSendFollowUp(selectedChat, message) },
-            beeperData = data,
             yesNoData = yesNoData,
             onCancel = {
                 BeeperOutput.SendResult(

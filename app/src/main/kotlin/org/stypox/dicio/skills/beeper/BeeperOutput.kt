@@ -25,7 +25,6 @@ import org.dicio.skill.skill.InteractionPlan
 import org.dicio.skill.skill.Score
 import org.dicio.skill.skill.Skill
 import org.dicio.skill.skill.SkillOutput
-import org.dicio.skill.skill.Specificity
 import org.dicio.skill.standard.StandardRecognizerData
 import org.stypox.dicio.R
 import org.stypox.dicio.io.graphical.Body
@@ -257,14 +256,12 @@ sealed interface BeeperOutput : SkillOutput {
      *
      * Registers [BeeperChatChooserName] (`LOW` specificity), [BeeperChatChooserIndex] (`HIGH`
      * specificity, when a number parser is available), and—when [onCancel] is provided—an inline
-     * cancel sub-skill (`HIGH` specificity) recognizing [Sentences.Beeper.Cancel] and
-     * [Sentences.UtilYesNo.No] so the user can choose by network/name ("Signal"), by position
-     * ("the second one"), or cancel the flow ("cancel", "no").
+     * cancel sub-skill recognizing [Sentences.UtilYesNo.No] so the user can choose by network/name
+     * ("Signal"), by position ("the second one"), or cancel the flow ("no", "stop", "don't").
      */
     class ChooseChat(
         val chats: List<BeeperChat>,
         private val onChatSelected: suspend (SkillContext, BeeperChat) -> SkillOutput,
-        private val beeperData: StandardRecognizerData<Sentences.Beeper>? = null,
         private val yesNoData: StandardRecognizerData<Sentences.UtilYesNo>? = null,
         private val onCancel: (suspend (SkillContext) -> SkillOutput)? = null,
     ) : BeeperOutput {
@@ -278,21 +275,14 @@ sealed interface BeeperOutput : SkillOutput {
             if (ctx.parserFormatter != null) {
                 nextSkills.add(BeeperChatChooserIndex(chats, onChatSelected))
             }
-            if (onCancel != null && (beeperData != null || yesNoData != null)) {
+            if (onCancel != null && yesNoData != null) {
                 nextSkills.add(
-                    object : Skill<Unit>(BeeperInfo, Specificity.HIGH) {
+                    object : Skill<Unit>(BeeperInfo, yesNoData.specificity) {
                         override fun score(ctx: SkillContext, input: String): Pair<Score, Unit> {
-                            val cancelScore: Score = beeperData?.score(ctx, input)
-                                ?.let { (score, result) ->
-                                    if (result is Sentences.Beeper.Cancel) score else AlwaysWorstScore
-                                } ?: AlwaysWorstScore
-                            val noScore: Score = yesNoData?.score(ctx, input)
-                                ?.let { (score, result) ->
-                                    if (result is Sentences.UtilYesNo.No) score else AlwaysWorstScore
-                                } ?: AlwaysWorstScore
-
-                            val bestScore = if (cancelScore.isBetterThan(noScore)) cancelScore else noScore
-                            return Pair(bestScore, Unit)
+                            val noScore = yesNoData.score(ctx, input).let { (score, result) ->
+                                if (result is Sentences.UtilYesNo.No) score else AlwaysWorstScore
+                            }
+                            return Pair(noScore, Unit)
                         }
 
                         override suspend fun generateOutput(

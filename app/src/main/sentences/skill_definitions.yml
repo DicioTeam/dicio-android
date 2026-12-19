@@ -152,4 +152,3 @@ skills:
             type: string
           - id: message
             type: string
-      - id: cancel
