@@ -1,6 +1,6 @@
 read_unread:
-  - (lese|(was sind) meine|die)? ungelesenen|neuen|neuesten beeper? nachrichten (auf .protocol.)?
-  - ((habe ich)|(gibt es) ungelesene|neue)? beeper? nachrichten (auf .protocol.)?
+  - (lese|(was sind) meine|die)? ungelesenen|neuen beeper? nachrichten (auf .protocol.)?
+  - ((habe ich)|(gibt es) ungelesene|neue) beeper? nachrichten (auf .protocol.)?
 
 read_from:
   - (lese|(was sind) meine|die)? neuen|neuesten beeper? nachrichten von .who.
