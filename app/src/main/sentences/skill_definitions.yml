@@ -152,3 +152,8 @@ skills:
             type: string
           - id: message
             type: string
+            
+  - id: locate_phone
+    specificity: high
+    sentences:
+      - id: command
