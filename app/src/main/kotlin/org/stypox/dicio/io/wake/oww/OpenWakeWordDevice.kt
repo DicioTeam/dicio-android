@@ -116,6 +116,10 @@ class OpenWakeWordDevice(
 
     override fun isOccupyingResources(): Boolean = model != null
 
+    override fun reset() {
+        model?.reset()
+    }
+
     override fun destroy() {
         model?.close()
         model = null
