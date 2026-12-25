@@ -1,0 +1,11 @@
+read_unread:
+  - (lese|(was sind) meine|die)? ungelesenen|neuen beeper? nachrichten (auf .protocol.)?
+  - ((habe ich)|(gibt es) ungelesene|neue) beeper? nachrichten (auf .protocol.)?
+
+read_from:
+  - (lese|(was sind) meine|die)? neuen|neuesten beeper? nachrichten von .who.
+  - was hat mir .who. geschrieben|gesagt
+
+send:
+  - schreibe eine beeper? nachricht an .who. (mit dem inhalt .message.)?
+  - schreibe .who. eine Nachricht (mit dem inhalt .message.)?

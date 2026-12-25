@@ -27,6 +27,15 @@ val PERMISSION_CALL_PHONE = Permission.NormalPermission(
     id = Manifest.permission.CALL_PHONE,
 )
 
+val PERMISSION_BEEPER_READ = Permission.NormalPermission(
+    name = R.string.perm_beeper_read,
+    id = "com.beeper.android.permission.READ_PERMISSION",
+)
+val PERMISSION_BEEPER_SEND = Permission.NormalPermission(
+    name = R.string.perm_beeper_send,
+    id = "com.beeper.android.permission.SEND_PERMISSION",
+)
+
 val PERMISSION_NOTIFICATION_LISTENER = Permission.SecurePermission(
     name = R.string.perm_notification_listener,
     id = "enabled_notification_listeners",

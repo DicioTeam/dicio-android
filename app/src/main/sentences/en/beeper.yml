@@ -1,0 +1,11 @@
+read_unread:
+  - (read|(what are) my)? unread|new beeper? messages|chats (on|in .protocol.)?
+  - (do i have)|(are there) any? unread|new beeper? messages|chats (on|in .protocol.)?
+
+read_from:
+  - (read|(what are) my)? latest|recent|last? beeper? messages|chats from .who.
+  - what did .who. send|write|message me?
+
+send:
+  - send a? beeper? message|text to .who. (saying|that .message.)?
+  - message|text .who. (saying|that .message.)?
