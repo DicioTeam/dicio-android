@@ -1,14 +1,23 @@
 play:
-  - (joue|jouer|jouez)|((re)?(mets|mais|mettez|mettre) sur play)| (la|le)? chanson|média|piste|musique|audio|film|stream
+  - joue|jouer|jouez|lance|lancer|lancez|mets|mais|mettez|mettre|remets|remettre|relance|relancer|reprends|reprendre|démarre|démarrer la|le|de|du? chanson|média|piste|musique|audio|film|stream
+  - joue|jouer|jouez|musique|lecture|play
+  - mets|mais|mettez|mettre|remets|remettre sur? play|lecture
   - démarre|démarrer|démarrez|allume|allumer|allumez le lecteur
-  - continue|continuer|continuez la? lecture
+  - continue|continuer|continuez la? lecture|musique|chanson
 
 pause:
-  - mais|mets|mettez|mettre (la|le? chanson|média|piste sur pause)|(sur pause la|le? chanson|média|piste|musique|audio|film|stream)
+  - arrête|arrêter|arrêtez|arrêt|arrêtes|stop|stoppe|stopper|coupe|couper|coupez|coupes|éteins|éteint|éteindre|suspends|suspendre|pause la|le|ta? chanson|média|piste|musique|audio|film|lecture|lecteur|stream
+  - mets|mais|mettez|mettre la|le? chanson|média|piste|musique|lecture? sur|en pause
+  - mets|mais|mettez|mettre sur|en pause la|le? chanson|média|piste|musique|audio|film|stream
+  - pause|stop|stoppe|chut
+  - arrête|stop|stoppe tout
 
 previous:
   - (joue|jouer|jouez|mais|mets|mettez|mettre)? la|le? (chanson|média|piste|musique|audio|film|stream précédent<e?>)|(précédent<e?> chanson|média|piste|musique|audio|film|stream)
   - remettre la|le? (chanson|média|piste|musique|audio|film|stream précédent<e?>)? au début
+  - chanson|musique|piste d avant
 
 next:
   - (joue|jouer|jouez|mais|mets|mettez|mettre|(passe à)|(passer à)|(passez à))? la|le? chanson|média|piste|musique|audio|film|stream suivant<e?>
+  - passe|passer|saute|sauter|zappe|change la|le|cette? chanson|musique|piste|morceau
+  - suivant<e?>
