@@ -1,4 +1,6 @@
 query:
-  - (navega<r|me?>)|(lleva<me?>)|localiza|((dame la|las?)? direccion<es?>) a|de? el|la? .where.
-  - sabe<s?>|dime? donde esta|(se encuentra) .where.
-  - puede<s?> explicar<me?> como llegar|ir a .where.
+  - (naveg<a|e|ar>|llev<a|e|ar|á><me|nos>|guí<a|e|ar><me|nos>|conduc<e|a|ir><me|nos?>|tra<e|iga|er><me|nos>|((quiero|quisiera|necesito) ir)|ir|ve|vaya|vamos) (a|al|hacia|hasta) .where. (en el mapa)? (por favor)?
+  - (localiz<a|ar><me|nos?>|localice<me|nos?>|ubic<a|ar><me|nos?>|ubique<me|nos?>) .where. (en el mapa)? (por favor)?
+  - (d<a|e><me|nos>|di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>|muestr<a|e><me|nos?>|mostr<ar|á><me|nos?>|busc<a|ar><me|nos?>|busque<me|nos?>|pon<ga|er|é?><me|nos?>)? (el|la|las)? (ruta|indicaciones|camino|mapa|ubicación|dirección|direcciones) (a|al|hacia|hasta|para|de|del) .where. (en el mapa)? (por favor)?
+  - (sabe<s?>|di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>)? dónde (está<n?>|queda<n?>|(se encuentra<n?>)|hay) .where. (en el mapa)? (por favor)?
+  - (di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>|indic<a|ar><me|nos?>|indique<me|nos?>|explic<a|ar><me|nos?>|explique<me|nos?>)? cómo (lleg<ar|o>|ir|voy|((puedo|podemos) (llegar|ir))) (a|al|hacia|hasta) .where. (por favor)?

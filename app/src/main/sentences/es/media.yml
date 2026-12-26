@@ -1,19 +1,21 @@
 play:
-  - reproducir|reproduzca|sonar|(dejar de pausar) ((el|la)? cancion|<multi?>media|pista|musica|audio|video|film|peli<cula?>|stream)?
-  - reanuda<r?>|continua<r?> ((el|la)? cancion|<multi?>media|pista|musica|audio|video|film|peli<cula?>|stream)
-  - activ<a|e>|enciend<a|e>|inicializar|inicialic<a|e> el reproductor
-  - continu<e|a|ar> reproduciendo ((el|la)? cancion|<multi?>media|pista|musica|audio|video|film|peli<cula?>|stream)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (reproduc<e|ir|í>|reproduzca|reanud<a|e|ar>|continu<a|e|ar>|despaus<a|e|ar>|(quit<a|e|ar> la pausa (de|a)?)) ((el|la)? (canción|pista|tema|música|audio|vídeo|<multi?>media|reproducción|podcast|episodio|capítulo|programa|radio|transmisión|película|peli|film|stream))? (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (pon<ga|er|é?><me|nos?>|inici<a|e|ar>|activ<a|e|ar>|enciend<e|a>|encend<er|é>|prend<e|a|er>|inicializ<a|ar>|inicialice) (el|la)? (canción|pista|tema|música|audio|vídeo|<multi?>media|reproducción|reproductor|podcast|episodio|capítulo|programa|radio|transmisión|película|peli|film|stream) (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (continu<a|e|ar>|sig<ue|a>|seguir) reproduciendo ((el|la)? (canción|pista|tema|música|audio|vídeo|<multi?>media|reproducción|podcast|episodio|capítulo|programa|radio|transmisión|película|peli|film|stream))? (por favor)?
+  - (por favor)? ((d<a|e|ar><le?> al?)|pon<ga|er|é?>)? play (por favor)?
 
 pause:
-  - pausar|detener|(dejar en pausa) ((el|la)? cancion|<multi?>media|pista|musica|audio|video|film|peli<cula?>|stream)?
-  - pon (el|la)? cancion|<multi?>media|pista|musica|audio|video|film|peli<cula?>|stream en pausa|suspension
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (paus<a|e|ar>|stop|(dej<a|e|ar> en pausa)) ((el|la)? (canción|pista|tema|música|audio|vídeo|<multi?>media|reproducción|podcast|episodio|capítulo|programa|radio|transmisión|película|peli|film|stream))? (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (par<a|e|ar>|det<én|enga|ener|ené>|silenci<a|e|ar>|fren<a|e|ar>|cort<a|e|ar>|apag<a|ue|ar>) (el|la)? (canción|pista|tema|música|audio|vídeo|<multi?>media|reproducción|reproductor|podcast|episodio|capítulo|programa|radio|transmisión|película|peli|film|stream) (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (pon<ga|er|é?>|dej<a|e|ar>) ((el|la)? (canción|pista|tema|música|audio|vídeo|<multi?>media|reproducción|podcast|episodio|capítulo|programa|radio|transmisión|película|peli|film|stream))? en pausa|suspensión (por favor)?
 
 previous:
-  - reproducir|sonar|pasar el|la? cancion|<multi?>media|pista|musica|audio|video|film|peli<cula?>|stream|transmision anterior|antecesor<a?> (de|en la cola|fila)?
-  - reproducir|sonar|pasar el|la? anterior|antecesor<a?> cancion|<multi?>media|pista|musica|audio|video|film|peli<cula?>|stream|transmision (de|en la cola|fila)?
-  - retroceder|ir (a el)|al|la anterior|antecesor<a?>
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (reproduc<e|ir|í>|reproduzca|pon<ga|er|é?><me|nos?>|pas<a|e|ar>|vuelv<e|a>|volv<er|é>|regres<a|e|ar>|retroced<e|a|er>|ve|vaya|ir)? ((a la)|al|el|la)? (canción|pista|tema|música|audio|vídeo|<multi?>media|reproducción|podcast|episodio|capítulo|programa|radio|transmisión|película|peli|film|stream) (anterior|pasad<a|o>) ((de|en) la cola|fila|lista)? (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (reproduc<e|ir|í>|reproduzca|pon<ga|er|é?><me|nos?>|pas<a|e|ar>|vuelv<e|a>|volv<er|é>|regres<a|e|ar>|retroced<e|a|er>|ve|vaya|ir)? ((a la)|al|el|la)? anterior ((canción|pista|tema|música|audio|vídeo|<multi?>media|reproducción|podcast|episodio|capítulo|programa|radio|transmisión|película|peli|film|stream) ((de|en) la cola|fila|lista)?)? (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (vuelv<e|a>|volv<er|é>|regres<a|e|ar>|retroced<e|a|er>|ve|vaya|ir)? atrás (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? ((rebobin<a|e|ar> ((el|la|este|esta)? (canción|pista|tema|música|audio|vídeo|<multi?>media|podcast|episodio|capítulo|programa))?)|((repit<e|a>|repet<ir|í>) (el|la|este|esta)? (canción|pista|tema|música|audio|vídeo|<multi?>media|podcast|episodio|capítulo|programa))) (por favor)?
 
 next:
-  - reproducir|sonar|saltar el|la? cancion|<multi?>media|pista|musica|audio|video|film|peli<cula?>|stream|transmision siguiente|posterior<a?>|sucesor<a?> (de|en la cola|fila)?
-  - reproducir|sonar|saltar el|la? siguiente|posterior<a?>|sucesor<a?> cancion|<multi?>media|pista|musica|audio|video|film|peli<cula?>|stream|transmision (de|en la cola|fila)?
-  - ir|saltar|omitir (a el)|al|la siguiente|sucesor<a?>
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (reproduc<e|ir|í>|reproduzca|pon<ga|er|é?><me|nos?>|pas<a|e|ar>|salt<a|e|ar>|omit<e|a|ir>|avanz<a|e|ar>|ve|vaya|ir)? ((a la)|al|el|la)? (canción|pista|tema|música|audio|vídeo|<multi?>media|reproducción|podcast|episodio|capítulo|programa|radio|transmisión|película|peli|film|stream) (siguiente|próxim<a|o>) ((de|en) la cola|fila|lista)? (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (reproduc<e|ir|í>|reproduzca|pon<ga|er|é?><me|nos?>|pas<a|e|ar>|salt<a|e|ar>|omit<e|a|ir>|avanz<a|e|ar>|ve|vaya|ir)? ((a la)|al|el|la)? siguiente ((canción|pista|tema|música|audio|vídeo|<multi?>media|reproducción|podcast|episodio|capítulo|programa|radio|transmisión|película|peli|film|stream) ((de|en) la cola|fila|lista)?)? (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés)? (cambi<a|e|ar>|pas<a|e|ar>|salt<a|e|ar>|omit<e|a|ir>) (de|la|el|esta|este)? (canción|pista|tema|música|audio|vídeo|podcast|episodio|capítulo|programa) (por favor)?

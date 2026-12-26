@@ -1,2 +1,4 @@
 dial:
-  - telefonea<r?>|llama<r?><le?>|marca<r?><le?>|(haz<me?>|hacer una llamada)|(dar? un telefonazo)|contacta<r?> a .who.
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés|quiero|quisiera|(me gustaría))? (llam<a|e|ar|á><le?>|marc<a|ar|á><le?>|marque<le?>|telefone<a|e|ar>|contact<a|ar>|contacte|((haz<me?>|haga<me?>|hac<er|é><me?>) una llamada)|((d<a|e|ar><le?>|ech<a|e|ar><le?>|peg<a|ue|ar><le?>) un telefonazo)) ((por teléfono)|(el número))? (a|al|con|para)? .who. (por teléfono)? (por favor)?
+  - (por favor)? (me|nos)? (puede<s?>|podría<s?>|podés|quiero|quisiera|(me gustaría))? (comunic<a|ar><me|nos?>|comunique<me|nos?>|pon<ga|er|é?><me|nos?>) con .who. (por teléfono)? (por favor)?
+  - (por favor)? (una)? llamada (a|al|para) .who. (por favor)?

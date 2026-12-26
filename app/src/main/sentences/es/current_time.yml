@@ -1,3 +1,4 @@
 query:
-  - (disculpe|disculpa)? (a? que)|cual (es la)? hora (tiene<s?>|es)?
-  - d<a|i>me|(puede<s?> decir) la hora
+  - (di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>|sabe<s?>)? (qué|(cuál (es la)?)) hora<s?> (es|son|tiene<s?>|trae<s?>)? (ahora|actual|actualmente|(en este momento))? (por favor)?
+  - (d<a|e><me|nos>|di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>|ver|mir<a|e|ar>) la hora (actual|ahora|actualmente|(en este momento))? (por favor)?
+  - hora actual (por favor)?

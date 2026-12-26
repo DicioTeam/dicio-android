@@ -1,6 +1,7 @@
 query:
-  - dame|obtiene|obten<er?>|muestra|mostrar|carga<r?>|ve<r?>|encuentra|encontrar|(buscar la?)? me? el|la? letra|texto (del|de|desde|acerca (la cancion)?)? .song.
-  - canta<r?>|sing (el tema)? .song.
-  - .song. letra<s?>|texto<s?>|cancionero
-  - cancionero|letra<s?>|textos .song.
-  - (que|cual esa|es|fue|s la?)? cancion (esta|cual|que dice|tiene|lleva)|(con|cuy<a|o>|la|el letra|texto es?) .song.
+  - (d<a|e><me|nos>|di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>|obt<én|enga|ener>|muestr<a|e><me|nos?>|mostr<ar|á><me|nos?>|enseñ<a|e|ar><me|nos?>|carg<a|ue|ar><me|nos?>|ve<r?>|vea|encuentr<a|e><me|nos?>|encontr<ar|á><me|nos?>|busc<a|ar><me|nos?>|busque<me|nos?>|pon<ga|er|é?><me|nos?>) (el|la|los|las)? (letra<s?>|texto<s?>|cancionero) (de|del|desde|(de la canción)|(del tema)|(sobre (la canción)?)|(acerca de (la canción)?))? .song. (por favor)?
+  - (di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>)? ((cuál|cómo (es|son))|(qué dice<n?>)) (el|la|los|las)? (letra<s?>|texto<s?>) (de|del|(de la canción)|(del tema)|(sobre (la canción)?)|(acerca de (la canción)?))? .song. (por favor)?
+  - cant<a|e|ar><me|nos?> ((la canción)|(el tema))? .song. (por favor)?
+  - (el|la|los|las)? (cancionero|letra<s?>|texto<s?>) (de|del|(de la canción)|(del tema))? .song. (por favor)?
+  - .song. (letra<s?>|texto<s?>|cancionero) (por favor)?
+  - (di<me|nos?>|diga<me|nos?>|dec<ir|í><me|nos?>)? (((qué|cuál) (es|fue)? la?)|(cómo se llama la)) canción (que)? (dice|canta|tiene|lleva|(con la letra)) .song. (por favor)?

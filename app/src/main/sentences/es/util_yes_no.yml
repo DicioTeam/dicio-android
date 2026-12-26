@@ -1,5 +1,8 @@
 yes:
-  - si|(claro (que si)?)|afirmativo|(por supuesto (que si)?)|adelante|segur<o|a>|va<le|mos>|procede|continua|sig<a|ue>|correcto|hagamoslo gracias|(por favor)?
+  - (por favor)? sí ((muchas? gracias)|(por favor))?
+  - (por favor)? sí? ((claro (que sí)?)|(por supuesto (que sí)?)|afirmativo|adelante|segur<o|a>|vale|vamos|va|dale|venga|listo|bueno|bien|perfecto|exacto|correcto|efectivamente|obvio|hecho|órale|ok|okay|okey|proced<e|a>|continú<a|e>|sig<ue|a>|hazlo|hágalo|hagámoslo|quiero|(de acuerdo)|(está bien)|(así es)|(sin duda)|(desde luego)|(cómo no)) ((muchas? gracias)|(por favor))?
 
 no:
-  - (((por supuesto que)|(claro que)|mejor|ya)? no)|negativo|para<r?>|deten<te|er>|(no continuar|proceder)|alto|basta|cancela<r?> gracias|(por favor)?
+  - (por favor)? (((por supuesto que)|(claro que)|mejor|ya|(mejor que)|(creo que))? no) ((muchas? gracias)|(por favor))?
+  - (por favor)? no (continú<a|e|es|ar>|proced<e|a|as|er>|sig<ue|a|as>|vale|va|adelante|quiero|(lo hag<a|as>)|hazlo|(es? correcto)|(está bien)|((estoy)? segur<o|a>)|((estoy)? de acuerdo)|(hace falta)|(es necesario)|llames|llame|canceles|cancele) ((muchas? gracias)|(por favor))?
+  - (por favor)? no? (negativo|nop|nope|nel|par<a|e|ar>|det<én|ente|enga|éngase|ener>|alto|basta|abort<a|e|ar>|anul<a|e|ar>|déjal<o|a>|déjel<o|a>|olvídal<o|a>|olvídel<o|a>|incorrecto|falso|nunca|jamás|nada|(ni hablar)|(en absoluto)|(para nada)) ((muchas? gracias)|(por favor))?
