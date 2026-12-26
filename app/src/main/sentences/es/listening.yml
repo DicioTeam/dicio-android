@@ -1,0 +1,13 @@
+stop:
+  - (dej<a|as|e|ar>|par<a|as|e|ar>|ces<a|e|ar>) de escuchar<me|nos?> (la|el? (palabra de activación)|(palabra clave)|(wake word))? (por favor)?
+  - ya? no (me|nos)? escuch<es|e> más? (la|el? (palabra de activación)|(palabra clave)|(wake word))? (por favor)?
+  - (det<én|enga|ener|ené>|detienes|par<a|as|e|ar>|paus<a|as|e|ar>|desactiv<a|as|e|ar>|deshabilit<a|e|ar>|apag<a|as|ue|ar>|cort<a|e|ar>|quit<a|as|e|ar>|silenci<a|as|e|ar>) la|el? ((modo de?)? escucha (activa|(en segundo plano)|continua)?)|(palabra de activación)|(palabra clave)|(wake word)|(activación por voz)|(detección de voz) (por favor)?
+  - (apag<a|ue|ar>|apagas|desactiv<a|e|ar>|desactivas|deshabilit<a|e|ar>|silenci<a|e|ar>|silencias|mute<a|e|ar>|muteas|cierr<a|e>|cerr<ar|á>|cort<a|e|ar>) el|tu|mi? micrófono|micro (por favor)?
+  - pon<ga|er|é?> (el|tu|mi? micrófono|micro en silencio)|(en silencio el|tu|mi? micrófono|micro) (por favor)?
+
+start:
+  - (empie<za|ce>|empez<ar|á>|comien<za|ce>|comenz<ar|á>|vuelv<e|a>|volv<er|é>|pon<te|gase|erse>) a escuchar<me|nos?> (la|el? (palabra de activación)|(palabra clave)|(wake word))? (por favor)?
+  - escuch<a|e|ar><me|nos?> la|el? (palabra de activación)|(palabra clave)|(wake word) (por favor)?
+  - (inici<a|as|e|ar>|activ<a|as|e|ar>|reactiv<a|e|ar>|habilit<a|e|ar>|enciend<e|es|a>|encend<er|é>|prend<e|es|a|er>|reanud<a|e|ar>|pon<ga|er|é?>|pones) la|el? ((modo de?)? escucha (activa|(en segundo plano)|continua)?)|(palabra de activación)|(palabra clave)|(wake word)|(activación por voz)|(detección de voz) (por favor)?
+  - (enciend<e|a>|enciendes|encend<er|é>|prend<e|a|er>|prendes|activ<a|e|ar>|activas|reactiv<a|e|ar>|habilit<a|e|ar>|desmute<a|e|ar>|desilenci<a|e|ar>|abr<e|a|ir|í>) el|tu|mi? micrófono|micro (por favor)?
+  - (quit<a|e|ar>|quitas|sac<a|ar>|saque) el silencio (al|del|(a|de el|tu|mi?))? micrófono|micro (por favor)?

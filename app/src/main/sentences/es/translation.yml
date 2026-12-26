@@ -1,0 +1,4 @@
+translate:
+  - (tradu<ce|zca|cir|cí><me|nos?>|traduces) .query. ((((del|de|desde|(desde el)|(del idioma)|(de la lengua)|(desde el idioma)|(desde la lengua)) .source.)? ((al|a|(al idioma)|(a la lengua)) .target.)?)|(((al|a|(al idioma)|(a la lengua)) .target.) ((del|de|desde|(desde el)|(del idioma)|(de la lengua)|(desde el idioma)|(desde la lengua)) .source.))) (por favor)?
+  - cómo ((se dice|escribe|traduce)|(se? puede|podría decir|escribir|traducir)|((puedo|podemos|podría) decir|escribir|traducir)|(digo|decimos|traduzco|escribo)) .query. (al|a|en|(en el)|(al idioma)|(a la lengua)|(en el idioma)|(en la lengua)) .target. ((del|de|desde|(desde el)|(del idioma)|(de la lengua)|(desde el idioma)|(desde la lengua)) .source.)? (por favor)?
+  - qué (significa|(quiere decir)) .query. (en|(en el)|(en el idioma)|(en la lengua)) .target. ((del|de|desde|(desde el)|(del idioma)|(de la lengua)|(desde el idioma)|(desde la lengua)) .source.)? (por favor)?
