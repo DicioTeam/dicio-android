@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+import "translate_service.proto";
+
+option java_package = "org.stypox.dicio.skills.translation";
+option java_multiple_files = true;
+
+message SkillSettingsTranslation {
+  TranslateService translate_service = 1;
+  string api_url = 2;
+}

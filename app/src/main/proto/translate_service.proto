@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+option java_package = "org.stypox.dicio.skills.translate";
+option java_multiple_files = true;
+
+enum TranslateService {
+  SERVICE_MOZHI = 0;
+  SERVICE_LINGVA = 1;
+}

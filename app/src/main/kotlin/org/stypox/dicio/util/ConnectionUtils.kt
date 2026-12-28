@@ -1,27 +1,57 @@
 package org.stypox.dicio.util
 
 import android.net.Uri
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONException
 import org.json.JSONObject
-import org.stypox.dicio.util.ConnectionUtils.percentEncode
 import java.io.IOException
-import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
-import java.util.Scanner
 
 object ConnectionUtils {
+    private const val FALLBACK_USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0"
+    val client = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            val request = chain.request().newBuilder()
+                .header("User-Agent", getUserAgent())
+                .build()
+            chain.proceed(request)
+        }
+        .build()
+
+    private fun getUserAgent(): String = System.getProperty("http.agent") ?: FALLBACK_USER_AGENT
+
+    private fun buildRequest(url: String, headers: Map<String, String?>): Request {
+        val builder = Request.Builder().url(url)
+        headers.forEach { (name, value) ->
+            if (value != null) {
+                builder.header(name, value)
+            }
+        }
+        return builder.build()
+    }
+
+    @Throws(IOException::class)
+    fun getPageResponse(
+        url: String,
+        headers: Map<String, String?>
+    ): Response {
+        val request = buildRequest(url, headers)
+        return client.newCall(request).execute()
+    }
+
     @Throws(IOException::class)
     fun getPage(
         url: String,
         headers: Map<String, String?>
     ): String {
-        val connection = URL(url).openConnection()
-        for ((key, value) in headers) {
-            connection.setRequestProperty(key, value)
+        val request = buildRequest(url, headers)
+        client.newCall(request).execute().use { response ->
+            return (response.body.string())
         }
-        val scanner = Scanner(connection.getInputStream())
-        return scanner.useDelimiter("\\A").next()
     }
 
     @Throws(IOException::class)
@@ -64,4 +94,7 @@ object ConnectionUtils {
     fun percentDecode(s: String): String {
         return Uri.decode(s)
     }
+
+    fun Response.isPlainText(): Boolean =
+        header("Content-Type")?.lowercase()?.startsWith("text/plain") ?: false
 }
