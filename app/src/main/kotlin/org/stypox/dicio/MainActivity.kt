@@ -87,7 +87,19 @@ class MainActivity : BaseActivity() {
         handleWakeWordTurnOnScreen(intent)
         if (isAssistIntent(intent)) {
             onAssistIntentReceived()
+        } else if (consumeRetryStartSttExtra(intent)) {
+            sttInputDevice.tryLoad(skillEvaluator::processInputEvent)
         }
+    }
+
+    private fun consumeRetryStartSttExtra(intent: Intent?): Boolean {
+        if (intent?.action == ACTION_WAKE_WORD &&
+            intent.getBooleanExtra(EXTRA_RETRY_START_STT, false)
+        ) {
+            intent.removeExtra(EXTRA_RETRY_START_STT)
+            return true
+        }
+        return false
     }
 
     override fun onStart() {
@@ -114,6 +126,8 @@ class MainActivity : BaseActivity() {
         handleWakeWordTurnOnScreen(intent)
         if (isAssistIntent(intent)) {
             onAssistIntentReceived()
+        } else if (consumeRetryStartSttExtra(intent)) {
+            sttInputDevice.tryLoad(skillEvaluator::processInputEvent)
         } else if (intent.action != ACTION_WAKE_WORD) {
             // load the input device, without starting to listen
             sttInputDevice.tryLoad(null)
@@ -173,6 +187,7 @@ class MainActivity : BaseActivity() {
         private const val INTENT_BACKOFF_MILLIS = 100L
         private val TAG = MainActivity::class.simpleName
         const val ACTION_WAKE_WORD = "org.stypox.dicio.MainActivity.ACTION_WAKE_WORD"
+        const val EXTRA_RETRY_START_STT = "org.stypox.dicio.MainActivity.EXTRA_RETRY_START_STT"
 
         var isInForeground: Int = 0
             private set

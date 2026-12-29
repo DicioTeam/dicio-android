@@ -38,7 +38,14 @@ class ActivityForResultManager @Inject constructor() {
             }
         }
 
-        launcher.launch(input)
+        try {
+            launcher.launch(input)
+        } catch (t: Throwable) {
+            synchronized(this) {
+                callback = null
+            }
+            throw t
+        }
         return true
     }
 

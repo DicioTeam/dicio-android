@@ -46,6 +46,7 @@ class ExternalPopupInputDevice(
     private val _state: MutableStateFlow<ExternalPopupState>
     private val _uiState: MutableStateFlow<SttState>
     override val uiState: StateFlow<SttState>
+    private val stateLock = Any()
 
     private val scope = CoroutineScope(Dispatchers.Default)
 
@@ -62,15 +63,38 @@ class ExternalPopupInputDevice(
         uiState = _uiState
 
         scope.launch {
-            _state.collect { _uiState.value = it.toUiState() }
-        }
-
-        scope.launch {
             // perform initialization again every time the locale changes
             nextLocaleFlow.collect { newLocale ->
                 locale = newLocale
-                _state.emit(stateFromResolveActivity())
+                setState(stateFromResolveActivity())
             }
+        }
+    }
+
+    private fun setState(newState: ExternalPopupState) {
+        synchronized(stateLock) {
+            _state.value = newState
+            _uiState.value = newState.toUiState()
+        }
+    }
+
+    private fun compareAndSetState(expect: ExternalPopupState, update: ExternalPopupState): Boolean {
+        synchronized(stateLock) {
+            return if (_state.compareAndSet(expect, update)) {
+                _uiState.value = update.toUiState()
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    override fun canStartListening(): Boolean {
+        return when (_state.value) {
+            ExternalPopupState.Available,
+            is ExternalPopupState.ErrorStartingActivity,
+            is ExternalPopupState.ErrorActivityResult -> true
+            else -> false
         }
     }
 
@@ -121,24 +145,34 @@ class ExternalPopupInputDevice(
     }
 
     private fun startListening(eventListener: (InputEvent) -> Unit): Boolean {
-        if (_state.compareAndSet(
+        if (compareAndSetState(
                 ExternalPopupState.Available,
                 ExternalPopupState.WaitingForResult(eventListener)
-        ) || _state.compareAndSet(
+            ) || compareAndSetState(
                 ExternalPopupState.ErrorStartingActivity(Throwable()),
                 ExternalPopupState.WaitingForResult(eventListener)
-        ) || _state.compareAndSet(
+            ) || compareAndSetState(
                 ExternalPopupState.ErrorActivityResult(0),
                 ExternalPopupState.WaitingForResult(eventListener)
-        )) {
-            try {
-                activityForResultManager.launch(getIntent(), this::onActivityResult)
+            )
+        ) {
+            return try {
+                val launched = activityForResultManager.launch(getIntent(), this::onActivityResult)
+                if (!launched) {
+                    Log.w(TAG, "No active ActivityResultLauncher available to start external STT")
+                    compareAndSetState(
+                        ExternalPopupState.WaitingForResult { },
+                        ExternalPopupState.Available
+                    )
+                }
+                launched
             } catch (e: Throwable) {
                 Log.e(TAG, "Could not start STT activity", e)
-                _state.compareAndSet(
+                compareAndSetState(
                     ExternalPopupState.WaitingForResult { },
                     ExternalPopupState.ErrorStartingActivity(e)
                 )
+                false
             }
         }
         return false
@@ -153,7 +187,7 @@ class ExternalPopupInputDevice(
         if (result.resultCode == RESULT_OK && !results.isNullOrEmpty()) {
             // this is not atomic but there is no alternative in Kotlin to compare, update and get
             // the previous value
-            _state.compareAndSet(
+            compareAndSetState(
                 ExternalPopupState.WaitingForResult { },
                 ExternalPopupState.Available
             )
@@ -165,7 +199,7 @@ class ExternalPopupInputDevice(
             }
 
         } else if (result.resultCode == RESULT_CANCELED) {
-            _state.compareAndSet(
+            compareAndSetState(
                 ExternalPopupState.WaitingForResult { },
                 ExternalPopupState.Available
             )
@@ -173,7 +207,7 @@ class ExternalPopupInputDevice(
             eventListener.listener(InputEvent.None)
 
         } else {
-            _state.compareAndSet(
+            compareAndSetState(
                 ExternalPopupState.WaitingForResult { },
                 ExternalPopupState.ErrorActivityResult(result.resultCode)
             )

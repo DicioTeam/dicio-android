@@ -18,6 +18,11 @@ interface WakeDevice {
      */
     fun frameSize(): Int
 
+    /**
+     * Clears any buffered audio/feature state (e.g., when pausing and resuming microphone capture).
+     */
+    fun reset() {}
+
     fun destroy()
 
     /**

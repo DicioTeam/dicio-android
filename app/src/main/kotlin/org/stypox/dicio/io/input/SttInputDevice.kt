@@ -8,6 +8,12 @@ interface SttInputDevice {
 
     fun tryLoad(thenStartListeningEventListener: ((InputEvent) -> Unit)?): Boolean
 
+    /**
+     * Returns `true` if calling [tryLoad] with a non-null listener in the current state would
+     * load and/or start listening.
+     */
+    fun canStartListening(): Boolean = true
+
     fun stopListening()
 
     fun onClick(eventListener: (InputEvent) -> Unit)

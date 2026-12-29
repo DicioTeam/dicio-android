@@ -3,20 +3,24 @@ package org.stypox.dicio.di
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.util.Log
 import androidx.datastore.core.DataStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.stypox.dicio.R
 import org.stypox.dicio.io.input.InputEvent
@@ -54,8 +58,9 @@ class SttInputDeviceWrapperImpl(
     private val localeManager: LocaleManager,
     private val okHttpClient: OkHttpClient,
     private val activityForResultManager: ActivityForResultManager,
+    private val wakeMicCoordinator: WakeMicCoordinator,
 ) : SttInputDeviceWrapper {
-    private val scope = CoroutineScope(Dispatchers.Default)
+    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     private var inputDeviceSetting: InputDevice
     private var sttPlaySoundSetting: SttPlaySound
@@ -66,6 +71,10 @@ class SttInputDeviceWrapperImpl(
     private val _uiState: MutableStateFlow<SttState?> = MutableStateFlow(null)
     override val uiState: StateFlow<SttState?> = _uiState
     private var uiStateJob: Job? = null
+
+    private val pendingStartCount = AtomicInteger(0)
+    private val startLock = Any()
+    private var pendingStartJob: Job? = null
 
 
     init {
@@ -95,11 +104,16 @@ class SttInputDeviceWrapperImpl(
     }
 
     private suspend fun changeInputDeviceTo(setting: InputDevice) {
+        synchronized(startLock) {
+            pendingStartJob?.cancel()
+            pendingStartJob = null
+        }
         val prevSttInputDevice = sttInputDevice
         inputDeviceSetting = setting
         sttInputDevice = buildInputDevice(setting)
         prevSttInputDevice?.destroy()
         restartUiStateJob()
+        updateWakePause()
     }
 
     private fun buildInputDevice(setting: InputDevice): SttInputDevice? {
@@ -119,16 +133,38 @@ class SttInputDeviceWrapperImpl(
         if (newSttInputDevice == null) {
             uiStateJob = null
             _uiState.emit(null)
+            updateWakePause()
         } else {
             uiStateJob = scope.launch {
                 newSttInputDevice.uiState.collect {
                     _uiState.emit(it)
+                    updateWakePause()
                     if (it == SttState.Listening) {
                         playSound(R.raw.listening_sound)
                     }
                 }
             }
         }
+    }
+
+    private var lastShouldPause: Boolean? = null
+
+    private fun updateWakePause(): Boolean {
+        val sttState = sttInputDevice?.uiState?.value
+        val shouldPause = pendingStartCount.get() > 0 ||
+            (sttState?.requiresMicrophone() == true)
+        if (lastShouldPause != shouldPause) {
+            lastShouldPause = shouldPause
+            Log.d(TAG, "updateWakePause: shouldPause=$shouldPause (pending=${pendingStartCount.get()}, sttState=$sttState)")
+        }
+        return wakeMicCoordinator.setSttPaused(shouldPause)
+    }
+
+    private fun SttState.requiresMicrophone(): Boolean = when (this) {
+        SttState.Listening,
+        SttState.WaitingForResult -> true
+        is SttState.Loading -> thenStartListening
+        else -> false
     }
 
     private fun playSound(resid: Int) {
@@ -144,9 +180,23 @@ class SttInputDeviceWrapperImpl(
                 }
             )
             .build()
-        val mediaPlayer = MediaPlayer.create(appContext, resid, attributes, 0)
-        mediaPlayer.setVolume(0.75f, 0.75f)
-        mediaPlayer.start()
+        try {
+            val mediaPlayer = MediaPlayer.create(appContext, resid, attributes, 0)
+            if (mediaPlayer == null) {
+                Log.w(TAG, "MediaPlayer.create returned null for resid=$resid")
+                return
+            }
+            mediaPlayer.setOnCompletionListener { it.release() }
+            mediaPlayer.setOnErrorListener { mp, what, extra ->
+                Log.w(TAG, "MediaPlayer error (what=$what, extra=$extra) for resid=$resid")
+                mp.release()
+                true
+            }
+            mediaPlayer.setVolume(0.75f, 0.75f)
+            mediaPlayer.start()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to play STT sound resid=$resid", t)
+        }
     }
 
     private fun wrapEventListener(eventListener: (InputEvent) -> Unit): (InputEvent) -> Unit = {
@@ -159,21 +209,112 @@ class SttInputDeviceWrapperImpl(
     }
 
     override fun tryLoad(thenStartListeningEventListener: ((InputEvent) -> Unit)?): Boolean {
-        return sttInputDevice?.tryLoad(if (thenStartListeningEventListener != null) {
-            wrapEventListener(thenStartListeningEventListener)
-        } else { null }) ?: false
+        val device = sttInputDevice ?: return false
+        if (thenStartListeningEventListener == null) {
+            return device.tryLoad(null)
+        }
+
+        val wrappedListener = wrapEventListener(thenStartListeningEventListener)
+        pendingStartCount.incrementAndGet()
+        val wakeHolding = updateWakePause()
+        if (!wakeHolding) {
+            return try {
+                device.tryLoad(wrappedListener)
+            } finally {
+                pendingStartCount.decrementAndGet()
+                updateWakePause()
+            }
+        }
+
+        if (!device.canStartListening()) {
+            pendingStartCount.decrementAndGet()
+            updateWakePause()
+            return false
+        }
+
+        synchronized(startLock) {
+            pendingStartJob?.cancel()
+            pendingStartJob = scope.launch {
+                try {
+                    if (!wakeMicCoordinator.awaitWakeMicReleased()) {
+                        Log.w(TAG, "Proceeding with tryLoad after WakeService release timeout")
+                    }
+                    withContext(Dispatchers.Main.immediate) {
+                        sttInputDevice?.takeIf { it === device }?.tryLoad(wrappedListener)
+                    }
+                } finally {
+                    pendingStartCount.decrementAndGet()
+                    updateWakePause()
+                }
+            }
+        }
+        return true
     }
 
     override fun stopListening() {
+        synchronized(startLock) {
+            pendingStartJob?.cancel()
+            pendingStartJob = null
+        }
         sttInputDevice?.stopListening()
     }
 
     override fun onClick(eventListener: (InputEvent) -> Unit) {
-        sttInputDevice?.onClick(wrapEventListener(eventListener))
+        val device = sttInputDevice ?: return
+        val currentUiState = device.uiState.value
+        if (currentUiState == SttState.Listening ||
+            (currentUiState is SttState.Loading && currentUiState.thenStartListening)
+        ) {
+            synchronized(startLock) {
+                pendingStartJob?.cancel()
+                pendingStartJob = null
+            }
+            device.onClick(wrapEventListener(eventListener))
+            return
+        }
+
+        synchronized(startLock) {
+            if (pendingStartJob?.isActive == true) {
+                pendingStartJob?.cancel()
+                pendingStartJob = null
+                return
+            }
+
+            val wrappedListener = wrapEventListener(eventListener)
+            pendingStartCount.incrementAndGet()
+            val wakeHolding = updateWakePause()
+            if (!wakeHolding) {
+                try {
+                    device.onClick(wrappedListener)
+                } finally {
+                    pendingStartCount.decrementAndGet()
+                    updateWakePause()
+                }
+                return
+            }
+
+            pendingStartJob = scope.launch {
+                try {
+                    if (!wakeMicCoordinator.awaitWakeMicReleased()) {
+                        Log.w(TAG, "Proceeding with onClick after WakeService release timeout")
+                    }
+                    withContext(Dispatchers.Main.immediate) {
+                        sttInputDevice?.takeIf { it === device }?.onClick(wrappedListener)
+                    }
+                } finally {
+                    pendingStartCount.decrementAndGet()
+                    updateWakePause()
+                }
+            }
+        }
     }
 
     override fun reinitializeToReleaseResources() {
         scope.launch { changeInputDeviceTo(inputDeviceSetting) }
+    }
+
+    companion object {
+        private const val TAG = "SttInputDeviceWrapper"
     }
 }
 
@@ -188,9 +329,15 @@ class SttInputDeviceWrapperModule {
         localeManager: LocaleManager,
         okHttpClient: OkHttpClient,
         activityForResultManager: ActivityForResultManager,
+        wakeMicCoordinator: WakeMicCoordinator,
     ): SttInputDeviceWrapper {
         return SttInputDeviceWrapperImpl(
-            appContext, dataStore, localeManager, okHttpClient, activityForResultManager
+            appContext,
+            dataStore,
+            localeManager,
+            okHttpClient,
+            activityForResultManager,
+            wakeMicCoordinator,
         )
     }
 }
