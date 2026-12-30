@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.BookmarkAdded
 import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -38,7 +37,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.datasource.LoremIpsum
@@ -118,6 +116,7 @@ class ListSetting<T>(
     private val title: String,
     private val icon: ImageVector? = null,
     private val description: String? = null,
+    private val descriptionForDialog: String? = null,
     private val possibleValues: List<Value<T>>,
 ) : SettingWithValue<T> {
     data class Value<T>(
@@ -181,6 +180,21 @@ class ListSetting<T>(
                         .fillMaxWidth()
                         .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
                 )
+                if (!descriptionForDialog.isNullOrBlank()) {
+                    Text(
+                        text = descriptionForDialog,
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = 16.dp,
+                                top = 8.dp,
+                                end = 16.dp,
+                                bottom = 8.dp
+                            ),
+                    )
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -223,9 +223,17 @@
     <string name="skill_listening_disabled">The wake word service is disabled in settings</string>
     <string name="skill_name_listening">Control wake word listening</string>
     <string name="skill_sentence_example_listening">Stop listening</string>
+    <string name="pref_translation_service">Which Translation Service should Dicio use?</string>
+    <string name="pref_translation_service_description">Switching services will remove any custom API URLs you have configured.</string>
+    <string name="pref_translation_service_lingva">Lingva</string>
+    <string name="pref_translation_service_mozhi">Mozhi</string>
+    <string name="pref_translation_api">Which %1$s translate instance should Dicio use?</string>
+    <string name="pref_translation_api_lingva_description">The base URL of the Lingva API. It must end with /api/v1.</string>
+    <string name="pref_translation_api_mozhi_description">The base URL of the Mozhi API. It must end with /api/translate.</string>
     <string name="skill_translation_success">Translated to %1$s</string>
     <string name="skill_translation_unknown_language">I don\'t recognize language %1$s</string>
     <string name="skill_translation_unsupported_language">Language %1$s (%2$s) is not supported</string>
+    <string name="skill_translation_instance_misbehaving">The configured translation instance did not return the expected output. It may be misconfigured, misbehaving, or behind a CAPTCHA. Please try another service or instance.</string>
     <string name="skill_translation_failed">Unable to translate your query into %1$s</string>
     <string name="skill_translation_failed_no_query">I didn\'t understand, could you repeat what you want to translate?</string>
     <string name="skill_translation_to">to</string>
