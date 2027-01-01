@@ -68,6 +68,12 @@ skills:
     specificity: high
     sentences:
       - id: notifications
+      - id: reply
+        captures:
+          - id: who
+            type: string
+          - id: message
+            type: string
 
   - id: flashlight
     specificity: high

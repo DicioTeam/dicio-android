@@ -1,3 +1,8 @@
 notifications:
   - dimmi|leggi<mi?>? che|qual<e|i> notific<a|he> (<h?>o ricevuto?)|(mi? sono arrivate)
   - dimmi|leggi<mi?> una|delle|l<a|e> mi<a|e>? notific<a|he> (che <h?>o ricevuto?)|(che mi? sono arrivate)
+
+reply:
+  - rispondi a|alla|al? una|la|mia|ultima? notifica|messaggio (di|da .who.)? (dicendo|scrivendo|con .message.)?
+  - rispondi (a .who.)? (dicendo|scrivendo|con .message.)?
+  - invia|manda una? risposta (a .who.)? (dicendo|scrivendo|con .message.)?
